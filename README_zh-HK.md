@@ -8,7 +8,7 @@
 
 # 花箋 Floral Notepaper
 
-輕巧、優雅、現代化的本機便箋工具<br>
+輕巧、優雅、現代化的 Windows 本機便箋工具<br>
 基於 Tauri 2 + React 構建
 
 [回報問題](https://github.com/Achilng/floral-notepaper/issues) · [更新日誌](https://github.com/Achilng/floral-notepaper/releases) <br>
@@ -39,13 +39,7 @@
   ![主視窗截圖](Docs/images/主窗口截图.png)
 
 - **快速便箋** — 透過系統匣或全域快速鍵（預設 `Ctrl+Space`）隨時喚出便箋視窗
-
-  ![小視窗多開示例](Docs/images/小窗多开示例.gif)
-
 - **磁貼模式** — 將筆記固定於桌面某處，以便快速查閱及複製
-
-  ![磁貼示例](Docs/images/AI绘画截图.png)
-
 - **匯入匯出** — 支援 `.md` 檔案的匯入及匯出
 
 ## 應用場景
@@ -57,78 +51,55 @@
 
 ## 快速開始
 
-### 下載安裝
+### 下載與執行
 
-#### 透過 Mirror 醬下載
+花箋僅提供 Windows 10/11 的 x64 可攜版（Portable EXE）。下載後直接執行，無需安裝。
 
-> [!TIP]
-> 如您的網絡不便訪問 GitHub，或下載速度過慢，您可以嘗試透過 Mirror 醬下載花箋<br>
-> 此外，您也可以透過使用 Mirror 醬下載花箋來贊助花箋的開發者，詳見 [Mirror 醬官網](https://mirrorchyan.com/)
+| 系統    | 架構 | 類型         | 下載                                                                           |
+| ------- | ---- | ------------ | ------------------------------------------------------------------------------ |
+| Windows | x64  | Portable EXE | [GitHub Releases](https://github.com/Achilng/floral-notepaper/releases/latest) |
 
-| 系統    | 架構                    | 下載連結                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows | x64                     | [![Windows x64 Setup](https://img.shields.io/badge/Setup-x64-blue?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiB2aWV3Qm94PSIwIDAgNTEyIDUxMiI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGgyNDJ2MjQySDB6TTI3MCAwaDI0MnYyNDJIMjcwek0wIDI3MGgyNDJ2MjQySDB6TTI3MCAyNzBoMjQydjI0MkgyNzB6Ii8%2BPC9zdmc%2B)](https://mirrorchyan.com/zh/projects?rid=floral&os=windows&arch=x64&channel=stable)           |
-| Windows | AArch64                 | [![Windows AArch64 Setup](https://img.shields.io/badge/Setup-AArch64-blue?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiB2aWV3Qm94PSIwIDAgNTEyIDUxMiI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGgyNDJ2MjQySDB6TTI3MCAwaDI0MnYyNDJIMjcwek0wIDI3MGgyNDJ2MjQySDB6TTI3MCAyNzBoMjQydjI0MkgyNzB6Ii8%2BPC9zdmc%2B)](https://mirrorchyan.com/zh/projects?rid=floral&os=windows&arch=arm64&channel=stable) |
-| macOS   | AArch64 (Apple Silicon) | [![macOS Apple Silicon](https://img.shields.io/badge/DMG-Apple%20Silicon-%23000000.svg?logo=apple)](https://mirrorchyan.com/zh/projects?rid=floral&os=macos&channel=stable&arch=arm64)                                                                                                                                                                                                                                                                                       |
-| macOS   | x64 (Intel)             | [![macOS Intel](https://img.shields.io/badge/DMG-Intel%20X64-%2300A9E0.svg?logo=apple)](https://mirrorchyan.com/zh/projects?rid=floral&os=macos&channel=stable&arch=x64)                                                                                                                                                                                                                                                                                                     |
+檔案名稱示例：
 
-#### 透過 GitHub 下載
+- x64：`floral-notepaper_1.2.0.00006-gfbd71ce-x64.exe`
+- dirty 建置會在 `-x64` 後附加 `-d<hash>`，例如 `floral-notepaper_1.2.0.00006-gfbd71ce-x64-d40bc03bb.exe`
 
-請前往 [Release 頁](https://github.com/Achilng/floral-notepaper/releases/latest) 下載花箋
+#### 執行要求
 
-##### 下載參考
+- 需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。Windows 11 通常已內建；如果 Windows 10 或系統中沒有 WebView2，請先安裝 Evergreen Runtime。
+- 所有可攜版 EXE 均未簽署。Windows SmartScreen 或 Microsoft Defender 可能提示未知發佈者或阻止執行。請僅從專案 GitHub Releases 下載並核對檔案來源；確認檔案來自本專案後，可按 Windows 提示選擇「更多資訊」→「仍要執行」，或按 Defender 提示允許該檔案。不要執行來源不明的檔案。
 
-| 系統    | 架構                    | 類型             | 檔案名稱                                    |
-| ------- | ----------------------- | ---------------- | ------------------------------------------- |
-| Windows | x64                     | 安裝程式（推薦） | floral-notepaper\_版本號\_x64-setup.exe     |
-| Windows | x64                     | 可攜版           | floral-notepaper\_版本號.exe                |
-| Windows | x64                     | 安裝包           | floral-notepaper\_版本號\_x64.msix          |
-| Windows | AArch64                 | 安裝程式（推薦） | floral-notepaper\_版本號\_aarch64-setup.exe |
-| Windows | AArch64                 | 安裝包           | floral-notepaper\_版本號\_aarch64.msix      |
-| macOS   | AArch64 (Apple Silicon) | DMG              | floral-notepaper\_版本號\_aarch64.dmg       |
-| macOS   | x64 (Intel)             | DMG              | floral-notepaper\_版本號\_x64.dmg           |
+#### 資料位置
 
-#### 透過 Microsoft Store 下載
+可攜版不會把資料放在 EXE 旁邊。預設設定位於 `%APPDATA%\floral-notepaper`，預設筆記位於 `Documents\花箋`；也可以在設定中更改筆記資料目錄。移動或替換 EXE 不需要遷移這些資料。
 
-前往 [Microsoft Store](https://apps.microsoft.com/detail/9NRCC0ZSG81R) 下載花箋
+#### 手動更新
 
-> 注意：MSIX 安裝（無論來自 Microsoft Store 或側載的 .msix 檔案）暫不支援應用程式內更新，請透過 Microsoft Store 或 GitHub Releases 取得最新版本。
+應用程式不會自動檢查或安裝更新，請按以下步驟手動更新：
 
-<!-- markdownlint-disable -->
-
-<a href="https://apps.microsoft.com/detail/9NRCC0ZSG81R?referrer=appbadge&mode=full" target="_blank"  rel="noopener noreferrer">
-	<img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200"/>
-</a>
-
-<!-- markdownlint-restore -->
-
-#### macOS 版安裝指引
-
-如遇安裝問題，請參考：
-
-- Wiki 中的 [macOS 安裝指引](https://github.com/Achilng/floral-notepaper/wiki/macOS-%E5%AE%89%E8%A3%85%E6%8C%87%E5%BC%95-%7C-macOS-Installation-Guidance)
-- 或影片（Bilibili）：[Mac雲課堂 - 在 Mac 上裝軟件，要學會和蘋果鬥智鬥勇](https://www.bilibili.com/video/BV1tg411t7hN)
+1. 從系統匣完全退出花箋。
+2. 前往 [GitHub Releases](https://github.com/Achilng/floral-notepaper/releases/latest)，下載最新的 x64 Portable EXE。
+3. 用新 EXE 替換舊 EXE，或將其放到新的位置執行；舊 EXE 可保留作為備份。
+4. 重新啟動花箋。設定和筆記仍保留在原有資料目錄中。
 
 ### 從原始碼構建
 
-請參考 [CONTRIBUTING.md](CONTRIBUTING.md)
+請先按 [CONTRIBUTING.md](CONTRIBUTING.md) 準備 Windows、MSVC、WebView2、Node 和 Rust 環境，然後執行：
+
+```bash
+npm install
+npm run build:portable -- --output local-build/portable
+```
+
+建置產物位於 `local-build/portable/`，為未簽署的 Windows x64 Portable EXE，並帶有 Git 派生的動態版本。版本規則見 [Windows x64 Portable 建置與手動發佈](Docs/RELEASE_WORKFLOW.md)。
 
 ## Star History
 
 [![Star History Chart](https://star-history.dera.page/svg?repos=Achilng/floral-notepaper&type=Date&legend=top-left)](https://star-history.dera.page/#Achilng/floral-notepaper&Date)
 
-## 🌟 貢獻者
+## 貢獻者
 
-[![contrib.rocks](https://contrib.rocks/image?repo=Achilng/floral-notepaper&max=1000)](https://contrib.rocks/image?repo=Achilng/floral-notepaper&max=1000)
-
-## Sponsors
-
-<!-- markdownlint-disable -->
-
-| <img src="https://signpath.org/assets/favicon.png" alt="SignPath Logo" width=50> | Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org/) |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-
-<!-- markdownlint-restore -->
+[![contrib.rocks](https://contrib.rocks/image?repo=Achilng/floral-notepaper&max=1000)](https://contrib.rocks)
 
 ## 授權條款
 

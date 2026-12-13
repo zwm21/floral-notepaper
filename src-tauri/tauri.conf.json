@@ -10,7 +10,6 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "macOSPrivateApi": true,
     "windows": [
       {
         "label": "main",
@@ -34,46 +33,9 @@
     }
   },
   "bundle": {
-    "active": true,
-    "targets": ["app", "dmg", "nsis", "deb", "rpm", "appimage"],
-    "linux": {
-      "appimage": {
-        "bundleMediaFramework": false
-      }
-    },
-    "macOS": {
-      "minimumSystemVersion": "15.0"
-    },
-    "windows": {
-      "nsis": {
-        "installMode": "both",
-        "languages": ["SimpChinese"],
-        "displayLanguageSelector": false,
-        "installerIcon": "icons/icon.ico",
-        "installerHooks": "nsis-hooks.nsh"
-      }
-    },
-    "fileAssociations": [
-      {
-        "ext": ["md", "markdown"],
-        "name": "Markdown Document",
-        "description": "Markdown document file",
-        "role": "Editor"
-      },
-      {
-        "ext": ["txt"],
-        "name": "Text Document",
-        "description": "Plain text file",
-        "role": "Editor"
-      }
-    ],
-    "icon": [
-      "icons/32x32.png",
-      "icons/128x128.png",
-      "icons/128x128@2x.png",
-      "icons/icon.icns",
-      "icons/icon.ico"
-    ]
+    "active": false,
+    "targets": [],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"]
   },
   "plugins": {
     "cli": {

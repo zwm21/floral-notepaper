@@ -15,10 +15,7 @@
 
 <!-- 勾选受影响或已验证的平台。Check platforms affected or verified. -->
 
-- [ ] Windows
-- [ ] macOS
-- [ ] Linux
-- [ ] Platform-agnostic / 平台无关
+- [ ] Windows portable
 
 ## Screenshots or Recordings / 截图或录屏
 

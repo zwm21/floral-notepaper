@@ -5,8 +5,6 @@ import { useTranslation } from "react-i18next";
 import { createNote, getErrorMessage, getNote, listNotes, updateNote } from "../features/notes/api";
 import { useImagePaste } from "../features/images/useImagePaste";
 import { useImageBaseDir } from "../features/images/useImageBaseDir";
-import { reportInstallPreparation } from "../features/update/api";
-import type { UpdateInstallPrepareRequest } from "../features/update/types";
 import { showToast } from "./Toast";
 import type { Note, NoteMetadata } from "../features/notes/types";
 import { countNoteChars, metadataFromNote } from "../features/notes/noteUtils";
@@ -147,7 +145,6 @@ export function NotePad({
   const titleRef = useRef<HTMLInputElement>(null);
   const contentRef = useRef<HTMLTextAreaElement>(null);
   const tileDragIntentRef = useRef<{ x: number; y: number } | null>(null);
-  const windowLabelRef = useRef("");
   const statusRef = useRef<NotePadStatus>("empty");
   const contentValueRef = useRef(content);
   contentValueRef.current = content;
@@ -308,7 +305,6 @@ export function NotePad({
     let myLabel = "";
     try {
       myLabel = getCurrentWindow().label;
-      windowLabelRef.current = myLabel;
     } catch {
       // not in Tauri environment (tests)
     }
@@ -356,49 +352,6 @@ export function NotePad({
     setStatus(contentChanged ? "dirty" : "saved");
     return note;
   }, [content, editingNoteId, notes, title]);
-
-  // 通过 ref 持有最新的 saveNote，让下方的 Tauri 监听只注册一次，
-  // 避免每次输入（content 变化）都注销再重注册事件监听
-  const saveNoteRef = useRef(saveNote);
-  saveNoteRef.current = saveNote;
-
-  useEffect(() => {
-    const unlisten = listen<UpdateInstallPrepareRequest>("update://prepare-install", (event) => {
-      const respond = async () => {
-        const windowLabel = windowLabelRef.current || "notepad";
-        if (statusRef.current !== "dirty") {
-          await reportInstallPreparation(event.payload.requestId, windowLabel, "ready");
-          return;
-        }
-
-        try {
-          await saveNoteRef.current();
-          await reportInstallPreparation(event.payload.requestId, windowLabel, "ready");
-        } catch (error) {
-          setStatus("saveFailed");
-          showToast(getErrorMessage(error));
-          await reportInstallPreparation(
-            event.payload.requestId,
-            windowLabel,
-            "failed",
-            getErrorMessage(error),
-          );
-        }
-      };
-
-      void respond().catch(async (error) => {
-        await reportInstallPreparation(
-          event.payload.requestId,
-          windowLabelRef.current || "notepad",
-          "failed",
-          getErrorMessage(error),
-        ).catch(() => undefined);
-      });
-    });
-    return () => {
-      void unlisten.then((fn) => fn());
-    };
-  }, []);
 
   const hasDraftContent = useCallback(
     () => Boolean(editingNoteId || title.trim() || content.trim()),

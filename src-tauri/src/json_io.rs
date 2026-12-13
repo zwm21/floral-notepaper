@@ -23,7 +23,6 @@ pub fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> Result<(), App
     temp_file.sync_all()?;
     drop(temp_file);
     fs::rename(&temp_path, path)?;
-    sync_parent_dir(path)?;
     Ok(())
 }
 
@@ -33,17 +32,4 @@ fn temporary_json_path(path: &Path) -> PathBuf {
         .and_then(|name| name.to_str())
         .unwrap_or("state.json");
     path.with_file_name(format!("{file_name}.tmp"))
-}
-
-#[cfg(not(target_os = "windows"))]
-fn sync_parent_dir(path: &Path) -> Result<(), AppError> {
-    if let Some(parent) = path.parent() {
-        fs::File::open(parent)?.sync_all()?;
-    }
-    Ok(())
-}
-
-#[cfg(target_os = "windows")]
-fn sync_parent_dir(_path: &Path) -> Result<(), AppError> {
-    Ok(())
 }

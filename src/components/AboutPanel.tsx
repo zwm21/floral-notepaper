@@ -2,7 +2,6 @@ import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { UpdateSettingsSection } from "../features/update/UpdateSettingsSection";
 import contributorsData from "../generated/contributors.json";
 import { getTips, parseTip } from "../locales/tips";
 
@@ -100,7 +99,23 @@ export function AboutPanel({ onClose }: AboutPanelProps) {
           )}
         </section>
 
-        <UpdateSettingsSection mode="checkOnly" />
+        <section className="space-y-2 rounded-lg border border-paper-deep/25 bg-paper-warm/35 p-3">
+          <h3 className="text-[11px] font-body text-ink-faint">
+            {t("about.manualUpdateTitle", { defaultValue: "手动更新" })}
+          </h3>
+          <p className="text-[11px] leading-relaxed text-ink-ghost">
+            {t("about.manualUpdateDescription", {
+              defaultValue: "便携版不提供应用内更新，请前往 Releases 页面下载最新版本。",
+            })}
+          </p>
+          <button
+            type="button"
+            onClick={() => void openUrl("https://github.com/Achilng/floral-notepaper/releases")}
+            className="h-8 px-3 rounded-lg border border-paper-deep/45 text-[11px] text-ink-faint hover:text-bamboo hover:bg-bamboo-mist/50 transition-colors cursor-pointer"
+          >
+            {t("about.openReleases", { defaultValue: "打开发布页面" })}
+          </button>
+        </section>
 
         <div className="space-y-2">
           <section className="space-y-1 py-2 border-y border-paper-deep/25">

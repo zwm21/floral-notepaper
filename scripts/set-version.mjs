@@ -1,17 +1,16 @@
 import fs from "node:fs";
 
 const args = process.argv.slice(2);
-const disableMacosSigning = args.includes("--disable-macos-signing");
 const versionArg = args.find((arg) => !arg.startsWith("--"));
 
-if (!versionArg) {
-  console.error("Usage: node scripts/set-version.mjs <version> [--disable-macos-signing]");
+if (!versionArg || args.length !== 1) {
+  console.error("Usage: node scripts/set-version.mjs <version>");
   process.exit(1);
 }
 
 const version = versionArg.trim().replace(/^[vV]/, "");
-if (!version) {
-  console.error("Version cannot be empty.");
+if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
+  console.error("Version must be stable MAJOR.MINOR.PATCH.");
   process.exit(1);
 }
 
@@ -25,11 +24,6 @@ fs.writeFileSync(packageJsonPath, `${JSON.stringify(packageJson, null, 2)}\n`);
 
 const tauriConfig = JSON.parse(fs.readFileSync(tauriConfigPath, "utf8"));
 tauriConfig.version = version;
-if (disableMacosSigning) {
-  tauriConfig.bundle = tauriConfig.bundle ?? {};
-  tauriConfig.bundle.macOS = tauriConfig.bundle.macOS ?? {};
-  tauriConfig.bundle.macOS.signingIdentity = null;
-}
 fs.writeFileSync(tauriConfigPath, `${JSON.stringify(tauriConfig, null, 2)}\n`);
 
 const cargoToml = fs.readFileSync(cargoTomlPath, "utf8");

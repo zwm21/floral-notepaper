@@ -65,10 +65,6 @@ function App() {
   }, []);
 
   useEffect(() => {
-    const isWindows =
-      navigator.userAgent.includes("Windows") || navigator.platform.toLowerCase().startsWith("win");
-    if (!isWindows) return;
-
     const preventSystemMenu = (e: KeyboardEvent) => {
       if (e.altKey && e.code === "Space") {
         e.preventDefault();

@@ -22,7 +22,7 @@ describe("Windows portable dynamic version", () => {
     expect(info.buildNumber).toBe(6);
     expect(info.dynamicVersion).toBe("1.2.0+00006");
     expect(info.windowsVersion).toBe("1.2.0.6");
-    expect(info.artifactStem).toBe("floral-notepaper_1.2.0.00006-gfbd71ce");
+    expect(info.artifactStem).toBe("floral-notepaper_1.2.0.00006-gfbd71ce-x64");
     expect(info.totalCommitCount).toBe(387);
     expect(info.versionBaseCommit).toBe(common.versionBaseCommit);
     expect(info.commitsSinceVersion).toBe(6);
@@ -39,7 +39,7 @@ describe("Windows portable dynamic version", () => {
     expect(info.buildNumber).toBe(6);
     expect(info.dynamicVersion).toBe("1.2.0+00006");
     expect(info.windowsVersion).toBe("1.2.0.6");
-    expect(info.artifactStem).toBe("floral-notepaper_1.2.0.00006-gfbd71ce-ddeadbeef");
+    expect(info.artifactStem).toBe("floral-notepaper_1.2.0.00006-gfbd71ce-x64-ddeadbeef");
     expect(info.dirtyHash).toBe("deadbeef");
   });
 
@@ -52,7 +52,7 @@ describe("Windows portable dynamic version", () => {
 
     expect(info.dynamicVersion).toBe("1.2.0+00004");
     expect(info.windowsVersion).toBe("1.2.0.4");
-    expect(info.artifactStem).toBe("floral-notepaper_1.2.0.00004-gfbd71ce");
+    expect(info.artifactStem).toBe("floral-notepaper_1.2.0.00004-gfbd71ce-x64");
   });
 
   test("dirty builds require a content fingerprint", () => {

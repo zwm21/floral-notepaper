@@ -137,7 +137,7 @@ export function computeBuildInfo({
   const dynamicVersion = `${baseVersion}+${paddedBuildNumber}`;
   const windowsVersion = `${baseVersion}.${buildNumber}`;
   const artifactStem =
-    `floral-notepaper_${baseVersion}.${paddedBuildNumber}-g${shortCommit}` +
+    `floral-notepaper_${baseVersion}.${paddedBuildNumber}-g${shortCommit}-x64` +
     (dirty ? `-d${dirtyHash}` : "");
 
   return {
@@ -152,6 +152,8 @@ export function computeBuildInfo({
     commit,
     shortCommit,
     branch,
+    arch: "x64",
+    target: "x86_64-pc-windows-msvc",
     dirty,
     dirtyHash,
     builtAt,
@@ -162,7 +164,6 @@ export function computeBuildInfo({
 function parseArgs(argv) {
   const options = {
     output: "local-build/portable",
-    arch: "x64",
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -177,15 +178,6 @@ function parseArgs(argv) {
       index += 1;
       continue;
     }
-    if (argument === "--arch") {
-      const value = argv[index + 1];
-      if (value !== "x64" && value !== "aarch64") {
-        throw new Error("--arch must be x64 or aarch64.");
-      }
-      options.arch = value;
-      index += 1;
-      continue;
-    }
     throw new Error(`Unknown argument: ${argument}`);
   }
 
@@ -195,7 +187,7 @@ function parseArgs(argv) {
 function printUsage() {
   console.log(
     [
-      "Usage: npm run build:portable -- [--output <path>] [--arch <x64|aarch64>]",
+      "Usage: npm run build:portable -- [--output <path>]",
       "",
       "Builds an unsigned Windows portable EXE with a Git-derived dynamic version.",
     ].join("\n"),
@@ -215,6 +207,7 @@ function main() {
 
   const baseVersion = readBaseVersion();
   validateBaseVersion(baseVersion);
+  const target = "x86_64-pc-windows-msvc";
   const buildInfo = computeBuildInfo({
     baseVersion,
     ...collectGitInfo(),
@@ -225,7 +218,6 @@ function main() {
     : path.join(repoRoot, options.output);
   fs.mkdirSync(outputRoot, { recursive: true });
 
-  const target = options.arch === "x64" ? "x86_64-pc-windows-msvc" : "aarch64-pc-windows-msvc";
   const configDirectory = path.join(repoRoot, "src-tauri", "gen");
   fs.mkdirSync(configDirectory, { recursive: true });
   const configPath = path.join(configDirectory, "portable-build-config.json");
@@ -237,6 +229,7 @@ function main() {
       `Base version: ${buildInfo.baseVersion}`,
       `Dynamic version: ${buildInfo.dynamicVersion}`,
       `Windows version: ${buildInfo.windowsVersion}`,
+      `Architecture: ${buildInfo.arch} (${buildInfo.target})`,
       `Commit: ${buildInfo.shortCommit} (${buildInfo.branch}, ${buildInfo.totalCommitCount} total)`,
       `Commits since version: ${buildInfo.commitsSinceVersion} (base ${buildInfo.versionBaseCommit?.slice(0, 7) ?? "unknown"})`,
       `Dirty: ${buildInfo.dirty ? `yes (${buildInfo.dirtyHash})` : "no"}`,

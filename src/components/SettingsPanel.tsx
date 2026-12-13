@@ -2,7 +2,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { checkGlobalShortcut, chooseBackgroundImage } from "../features/settings/api";
-import { UpdateSettingsSection } from "../features/update/UpdateSettingsSection";
 import type {
   AppConfig,
   BackgroundFit,
@@ -14,7 +13,6 @@ import {
   formatHeldKeys,
   hotkeyToConfigString,
   isValidGlobalShortcut,
-  shortcutPlatform,
 } from "../features/settings/shortcutRecorder";
 import { useShortcutRecorder } from "../features/settings/useShortcutRecorder";
 import { DEFAULT_TILE_COLOR, normalizeTileColor } from "../features/settings/tileColor";
@@ -457,8 +455,6 @@ export function SettingsPanel({ config, onChange, onMigrateDataDir, onClose }: S
           />
         </section>
 
-        <UpdateSettingsSection mode="settingsOnly" />
-
         <section className="pt-2 border-t border-paper-deep/25">
           <p className="text-[10px] leading-relaxed text-ink-ghost/75">
             <span>
@@ -560,7 +556,6 @@ function ShortcutRecorder({ value, onChange }: ShortcutRecorderProps) {
   });
   const shortcutCheckRequestId = useRef(0);
   const isMounted = useRef(true);
-  const platform = shortcutPlatform();
 
   const resolveMsg = (msg: ShortcutMsg): string =>
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -630,7 +625,7 @@ function ShortcutRecorder({ value, onChange }: ShortcutRecorderProps) {
         onChange("");
         markShortcutCleared();
       } else if (isValidGlobalShortcut(shortcut)) {
-        const configString = hotkeyToConfigString(shortcut, platform);
+        const configString = hotkeyToConfigString(shortcut);
         void runShortcutCheck(configString, true);
       } else {
         invalidateShortcutChecks();
@@ -660,9 +655,7 @@ function ShortcutRecorder({ value, onChange }: ShortcutRecorderProps) {
   }, [recorder.isRecording, recorder.cancelRecording]);
 
   const liveDisplay =
-    recorder.isRecording && recorder.heldKeys.length > 0
-      ? formatHeldKeys(recorder.heldKeys, platform)
-      : null;
+    recorder.isRecording && recorder.heldKeys.length > 0 ? formatHeldKeys(recorder.heldKeys) : null;
   const statusClass =
     checkState === "ok"
       ? "text-bamboo"

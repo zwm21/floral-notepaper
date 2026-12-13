@@ -8,15 +8,11 @@ Thank you for your interest in Floral Notepaper! This guide will help you get st
 
 ### Dependencies
 
-- [Node.js](https://nodejs.org/) - 20.19+ or 22.12+
-- [Rust](https://www.rust-lang.org/tools/install) toolchain
-- Additional:
-
-  | Platform    | Required Dependencies                                                                                                                                                                                                                      |
-  | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-  | **macOS**   | Xcode Command Line Tools                                                                                                                                                                                                                   |
-  | **Linux**   | `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `libsoup-3.0-dev`                                                                                                                                 |
-  | **Windows** | [Microsoft Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe), [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) (pre-installed on Windows 11 and later versions of Windows 10) |
+- **Windows** — Windows 10/11 on x64
+- **MSVC** — Visual Studio 2022 Build Tools with the "Desktop development with C++" workload (includes MSVC and the Windows SDK)
+- **WebView2** — [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (Evergreen Runtime)
+- **Node** — [Node.js](https://nodejs.org/) 20.19+ or 22.12+, with npm
+- **Rust** — [Rust](https://www.rust-lang.org/tools/install) stable toolchain (Windows MSVC target)
 
 ### Clone & Launch
 
@@ -27,19 +23,32 @@ npm install
 
 # Start development build
 npm run tauri dev
-
-# Build for production
-npm run tauri build
 ```
+
+### Build a Windows x64 Portable EXE
+
+```bash
+npm run build:portable -- --output local-build/portable
+```
+
+Build output is written to `local-build/portable/` and includes an unsigned x64 Portable EXE and its `.exe.build-info.json` sidecar. See [Windows x64 Portable Build and Manual Release](RELEASE_WORKFLOW.md) for the dynamic version rules.
 
 ## Branch & Commit Conventions
 
-This project follows the [Conventional Commits](https://www.conventionalcommits.org/) specification.
+This project follows the [Conventional Commits](https://www.conventionalcommits.org/) specification. Commit messages and PR titles must use English.
 
 ### Commit Message Format
 
+```text
+<type>: <short description>
 ```
-<type>: <brief description>
+
+Examples:
+
+```text
+feat: add note tagging
+fix: prevent window flicker on startup
+docs: clarify portable update steps
 ```
 
 Common types:
@@ -53,8 +62,7 @@ Common types:
 | `refactor` | Code refactoring (neither new feature nor fix) |
 | `perf`     | Performance optimization                       |
 | `test`     | Adding or modifying tests                      |
-| `chore`    | Build, CI, dependencies, and other miscellanea |
-| `ci`       | CI/CD configuration changes                    |
+| `chore`    | Build, dependencies, and other maintenance     |
 | `revert`   | Revert a commit                                |
 
 ### Branch Naming
@@ -68,7 +76,7 @@ Examples:
 
 ## Code Style & Testing
 
-Before submitting a PR, ensure all local checks pass. It's a good idea to run them before each commit as well to avoid CI failures:
+Before submitting a PR, ensure all local checks pass:
 
 ```bash
 # Backend
@@ -89,14 +97,14 @@ npx oxfmt --check                           # Format check
 2. Fork this repository and create your feature/fix branch from `main`
 3. Once development is complete, ensure all local checks pass
 4. Submit a PR to the `main` branch, filling out all sections of the **PR template**
-5. CI must pass (build + lint + tests)
+5. At least one maintainer must **approve the review** before merging
+6. Maintainers use **squash merge**; remote branches are automatically deleted after merging
 
-   > Note: CI runs against the merged result of your PR branch and `main` (`refs/pull/<number>/merge`), not your branch's original commits.
+PR titles should also follow English Conventional Commits, for example `feat: add note tagging`.
 
-6. At least one maintainer must **approve the review** before merging
-7. Maintainers use **squash merge**; remote branches are automatically deleted after merging
+## Release Process (Maintainers)
 
-PR titles should also follow Conventional Commits, e.g. `feat: add note tagging feature`.
+See [Windows x64 Portable Build and Manual Release](RELEASE_WORKFLOW.md) for dynamic versioning, PE verification, and manual GitHub Release uploads of unsigned Windows x64 Portable EXEs.
 
 ## Feedback
 

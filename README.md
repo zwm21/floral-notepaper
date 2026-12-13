@@ -1,6 +1,6 @@
-<!-- markdownlint-disable -->
-
 **简体中文** | [繁體中文](README_zh-HK.md) | [English](README_en-US.md)
+
+<!-- markdownlint-disable -->
 
 <div align="center">
 
@@ -39,13 +39,7 @@
   ![主窗口截图](Docs/images/主窗口截图.png)
 
 - **快捷便签** — 通过托盘或全局快捷键（默认 `Ctrl+Space`）随时唤出便签窗口
-
-  ![小窗多开示例](Docs/images/小窗多开示例.gif)
-
 - **磁贴模式** — 将笔记固定在桌面某处，以便快速查阅和复制
-
-  ![磁贴示例](Docs/images/AI绘画截图.png)
-
 - **导入导出** — 支持 `.md` 文件的导入和导出
 
 ## 应用场景
@@ -57,78 +51,55 @@
 
 ## 快速开始
 
-### 下载安装
+### 下载与运行
 
-#### 通过Mirror酱下载
+花笺仅提供 Windows 10/11 的 x64 便携版（Portable EXE）。下载后直接运行，无需安装。
 
-> [!TIP]
-> 如您的网络不便访问 GitHub，或下载速度过慢，您可以尝试通过Mirror酱下载花笺<br>
-> 此外，您也可以通过使用Mirror酱下载花笺来赞助花笺的开发者，详见[Mirror酱官网](https://mirrorchyan.com/)
+| 系统    | 架构 | 类型         | 下载                                                                           |
+| ------- | ---- | ------------ | ------------------------------------------------------------------------------ |
+| Windows | x64  | Portable EXE | [GitHub Releases](https://github.com/Achilng/floral-notepaper/releases/latest) |
 
-| 系统    | 架构                    | 下载链接                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows | x64                     | [![Windows x64 Setup](https://img.shields.io/badge/Setup-x64-blue?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiB2aWV3Qm94PSIwIDAgNTEyIDUxMiI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGgyNDJ2MjQySDB6TTI3MCAwaDI0MnYyNDJIMjcwek0wIDI3MGgyNDJ2MjQySDB6TTI3MCAyNzBoMjQydjI0MkgyNzB6Ii8%2BPC9zdmc%2B)](https://mirrorchyan.com/zh/projects?rid=floral&os=windows&arch=x64&channel=stable)           |
-| Windows | AArch64                 | [![Windows AArch64 Setup](https://img.shields.io/badge/Setup-AArch64-blue?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiB2aWV3Qm94PSIwIDAgNTEyIDUxMiI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGgyNDJ2MjQySDB6TTI3MCAwaDI0MnYyNDJIMjcwek0wIDI3MGgyNDJ2MjQySDB6TTI3MCAyNzBoMjQydjI0MkgyNzB6Ii8%2BPC9zdmc%2B)](https://mirrorchyan.com/zh/projects?rid=floral&os=windows&arch=arm64&channel=stable) |
-| macOS   | AArch64 (Apple Silicon) | [![macOS Apple Silicon](https://img.shields.io/badge/DMG-Apple%20Silicon-%23000000.svg?logo=apple)](https://mirrorchyan.com/zh/projects?rid=floral&os=macos&channel=stable&arch=arm64)                                                                                                                                                                                                                                                                                       |
-| macOS   | x64 (Intel)             | [![macOS Apple Silicon](https://img.shields.io/badge/DMG-Intel%20X64-%2300A9E0.svg?logo=apple)](https://mirrorchyan.com/zh/projects?rid=floral&os=macos&channel=stable&arch=x64)                                                                                                                                                                                                                                                                                             |
+文件名示例：
 
-#### 通过 GitHub 下载
+- x64：`floral-notepaper_1.2.0.00006-gfbd71ce-x64.exe`
+- dirty 构建会在 `-x64` 后追加 `-d<hash>`，例如 `floral-notepaper_1.2.0.00006-gfbd71ce-x64-d40bc03bb.exe`
 
-请前往 [Release 页](https://github.com/Achilng/floral-notepaper/releases/latest) 下载花笺
+#### 运行要求
 
-##### 下载参考
+- 需要 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。Windows 11 通常已内置；如果 Windows 10 或系统中没有 WebView2，请先安装 Evergreen Runtime。
+- 所有便携版 EXE 均未签名。Windows SmartScreen 或 Microsoft Defender 可能提示未知发布者或阻止运行。请仅从项目 GitHub Releases 下载并核对文件来源；确认文件来自本项目后，可按 Windows 提示选择“更多信息”→“仍要运行”，或按 Defender 提示允许该文件。不要运行来源不明的文件。
 
-| 系统    | 架构                    | 类型             | 文件名                                      |
-| ------- | ----------------------- | ---------------- | ------------------------------------------- |
-| Windows | x64                     | 安装程序（推荐） | floral-notepaper\_版本号\_x64-setup.exe     |
-| Windows | x64                     | 便携版           | floral-notepaper\_版本号.exe                |
-| Windows | x64                     | 安装包           | floral-notepaper\_版本号\_x64.msix          |
-| Windows | AArch64                 | 安装程序（推荐） | floral-notepaper\_版本号\_aarch64-setup.exe |
-| Windows | AArch64                 | 安装包           | floral-notepaper\_版本号\_aarch64.msix      |
-| macOS   | AArch64 (Apple Silicon) | DMG              | floral-notepaper\_版本号\_aarch64.dmg       |
-| macOS   | x64 (Intel)             | DMG              | floral-notepaper\_版本号\_x64.dmg           |
+#### 数据位置
 
-#### 通过 Microsoft Store 下载
+便携版不会把数据放在 EXE 旁边。默认配置位于 `%APPDATA%\floral-notepaper`，默认笔记位于 `Documents\花笺`；也可以在设置中更改笔记数据目录。移动或替换 EXE 不需要迁移这些数据。
 
-前往 [Microsoft Store](https://apps.microsoft.com/detail/9NRCC0ZSG81R) 下载花笺
+#### 手动更新
 
-> 注意：MSIX 安装（无论来自 Microsoft Store 还是侧载的 .msix 文件）暂不支持应用内更新，请通过 Microsoft Store 或 GitHub Releases 获取最新版本。
+应用不自动检查或安装更新，请按以下步骤手动更新：
 
-<!-- markdownlint-disable -->
-
-<a href="https://apps.microsoft.com/detail/9NRCC0ZSG81R?referrer=appbadge&mode=full" target="_blank"  rel="noopener noreferrer">
-	<img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200"/>
-</a>
-
-<!-- markdownlint-restore -->
-
-#### macOS 版安装指引
-
-如遇安装问题，请参考：
-
-- Wiki 中的 [macOS 安装指引](https://github.com/Achilng/floral-notepaper/wiki/macOS-%E5%AE%89%E8%A3%85%E6%8C%87%E5%BC%95-%7C-macOS-Installation-Guidance)
-- 或视频（Bilibili）：[Mac云课堂 - 在 Mac 上装软件，要学会和苹果斗智斗勇](https://www.bilibili.com/video/BV1tg411t7hN)
+1. 从托盘完全退出花笺。
+2. 前往 [GitHub Releases](https://github.com/Achilng/floral-notepaper/releases/latest)，下载最新的 x64 Portable EXE。
+3. 用新 EXE 替换旧 EXE，或将其放到新的位置运行；旧 EXE 可保留作为备份。
+4. 重新启动花笺。配置和笔记仍保留在原有数据目录中。
 
 ### 从源码构建
 
-请参考 [CONTRIBUTING.md](CONTRIBUTING.md)
+请先按 [CONTRIBUTING.md](CONTRIBUTING.md) 准备 Windows、MSVC、WebView2、Node 和 Rust 环境，然后运行：
+
+```bash
+npm install
+npm run build:portable -- --output local-build/portable
+```
+
+构建产物位于 `local-build/portable/`，为未签名的 Windows x64 Portable EXE，并带有 Git 派生的动态版本。版本规则见 [Windows x64 Portable 构建与手动发布](Docs/RELEASE_WORKFLOW.md)。
 
 ## Star History
 
 [![Star History Chart](https://star-history.dera.page/svg?repos=Achilng/floral-notepaper&type=Date&legend=top-left)](https://star-history.dera.page/#Achilng/floral-notepaper&Date)
 
-## 🌟 贡献者
+## 贡献者
 
-[![contrib.rocks](https://contrib.rocks/image?repo=Achilng/floral-notepaper&max=1000)](https://contrib.rocks/image?repo=Achilng/floral-notepaper&max=1000)
-
-## Sponsors
-
-<!-- markdownlint-disable -->
-
-| <img src="https://signpath.org/assets/favicon.png" alt="SignPath Logo" width=50> | Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org/) |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-
-<!-- markdownlint-restore -->
+[![contrib.rocks](https://contrib.rocks/image?repo=Achilng/floral-notepaper&max=1000)](https://contrib.rocks)
 
 ## 许可证
 

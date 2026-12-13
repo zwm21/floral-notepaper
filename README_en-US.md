@@ -8,7 +8,7 @@
 
 # Floral Notepaper
 
-A lightweight, elegant, and modern sticky note app for your desktop<br>
+A lightweight, elegant, and modern sticky note app for Windows<br>
 Built with Tauri 2 + React
 
 [Report an Issue](https://github.com/Achilng/floral-notepaper/issues) · [Changelog](https://github.com/Achilng/floral-notepaper/releases) <br>
@@ -39,13 +39,7 @@ Most note-taking or sticky note apps out there are either bloated and steep to l
   ![Main window screenshot](Docs/images/主窗口截图.png)
 
 - **Quick Note** — Summon a note window instantly from the system tray or via a global hotkey (default: `Ctrl+Space`)
-
-  ![Multi-window example](Docs/images/小窗多开示例.gif)
-
 - **Pin Mode** — Pin a note to a fixed spot on your desktop for quick reference and easy copying
-
-  ![Pin mode example](Docs/images/AI绘画截图.png)
-
 - **Import & Export** — Import and export notes as `.md` files
 
 ## Use Cases
@@ -57,78 +51,55 @@ Most note-taking or sticky note apps out there are either bloated and steep to l
 
 ## Quick Start
 
-### Download
+### Download and Run
 
-#### Via MirrorChyan
+Floral Notepaper is available only as an x64 portable Windows 10/11 EXE. Download it and run it directly; no installation is required.
 
-> [!TIP]
-> If you have trouble accessing GitHub or experience slow downloads, try downloading Floral Notepaper via MirrorChyan.<br>
-> Downloading via MirrorChyan also helps support the developer — see the [MirrorChyan website](https://mirrorchyan.com/) for details.
+| System  | Arch | Type         | Download                                                                       |
+| ------- | ---- | ------------ | ------------------------------------------------------------------------------ |
+| Windows | x64  | Portable EXE | [GitHub Releases](https://github.com/Achilng/floral-notepaper/releases/latest) |
 
-| Platform | Arch                    | Download                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| -------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows  | x64                     | [![Windows x64 Setup](https://img.shields.io/badge/Setup-x64-blue?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiB2aWV3Qm94PSIwIDAgNTEyIDUxMiI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGgyNDJ2MjQySDB6TTI3MCAwaDI0MnYyNDJIMjcwek0wIDI3MGgyNDJ2MjQySDB6TTI3MCAyNzBoMjQydjI0MkgyNzB6Ii8%2BPC9zdmc%2B)](https://mirrorchyan.com/zh/projects?rid=floral&os=windows&arch=x64&channel=stable)           |
-| Windows  | AArch64                 | [![Windows AArch64 Setup](https://img.shields.io/badge/Setup-AArch64-blue?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiB2aWV3Qm94PSIwIDAgNTEyIDUxMiI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTAgMGgyNDJ2MjQySDB6TTI3MCAwaDI0MnYyNDJIMjcwek0wIDI3MGgyNDJ2MjQySDB6TTI3MCAyNzBoMjQydjI0MkgyNzB6Ii8%2BPC9zdmc%2B)](https://mirrorchyan.com/zh/projects?rid=floral&os=windows&arch=arm64&channel=stable) |
-| macOS    | AArch64 (Apple Silicon) | [![macOS Apple Silicon](https://img.shields.io/badge/DMG-Apple%20Silicon-%23000000.svg?logo=apple)](https://mirrorchyan.com/zh/projects?rid=floral&os=macos&channel=stable&arch=arm64)                                                                                                                                                                                                                                                                                       |
-| macOS    | x64 (Intel)             | [![macOS Intel](https://img.shields.io/badge/DMG-Intel%20X64-%2300A9E0.svg?logo=apple)](https://mirrorchyan.com/zh/projects?rid=floral&os=macos&channel=stable&arch=x64)                                                                                                                                                                                                                                                                                                     |
+Example filenames:
 
-#### Via GitHub
+- x64: `floral-notepaper_1.2.0.00006-gfbd71ce-x64.exe`
+- Dirty builds append `-d<hash>` after `-x64`, for example `floral-notepaper_1.2.0.00006-gfbd71ce-x64-d40bc03bb.exe`
 
-Head over to the [Releases page](https://github.com/Achilng/floral-notepaper/releases/latest) to download.
+#### Runtime Requirements
 
-##### Download Reference
+- [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) is required. Windows 11 usually includes it; on Windows 10 or systems without WebView2, install the Evergreen Runtime first.
+- All portable EXEs are unsigned. Windows SmartScreen or Microsoft Defender may report an unknown publisher or block the app. Download only from the project's GitHub Releases and verify the file source. After confirming that the file comes from this project, you can follow the Windows prompt through "More info" → "Run anyway", or allow the file if Defender prompts you. Never run files from unknown sources.
 
-| Platform | Arch                    | Type                    | Filename                                 |
-| -------- | ----------------------- | ----------------------- | ---------------------------------------- |
-| Windows  | x64                     | Installer (Recommended) | floral-notepaper_x.y.z_x64-setup.exe     |
-| Windows  | x64                     | Portable                | floral-notepaper_x.y.z.exe               |
-| Windows  | x64                     | MSIX Package            | floral-notepaper_x.y.z_x64.msix          |
-| Windows  | AArch64                 | Installer (Recommended) | floral-notepaper_x.y.z_aarch64-setup.exe |
-| Windows  | AArch64                 | MSIX Package            | floral-notepaper_x.y.z_aarch64.msix      |
-| macOS    | AArch64 (Apple Silicon) | DMG                     | floral-notepaper_x.y.z_aarch64.dmg       |
-| macOS    | x64 (Intel)             | DMG                     | floral-notepaper_x.y.z_x64.dmg           |
+#### Data Location
 
-#### Via Microsoft Store
+The portable EXE does not store data next to itself. Configuration is stored in `%APPDATA%\floral-notepaper` by default, and notes are stored in `Documents\花笺` by default. You can change the notes data directory in Settings. Moving or replacing the EXE does not require migrating this data.
 
-Download Floral Notepaper from the [Microsoft Store](https://apps.microsoft.com/detail/9NRCC0ZSG81R)
+#### Manual Updates
 
-> Note: MSIX installs (from the Microsoft Store or sideloaded .msix files) do not support in-app updates. Get the latest version from the Microsoft Store or GitHub Releases.
+The app does not check for or install updates automatically. To update manually:
 
-<!-- markdownlint-disable -->
-
-<a href="https://apps.microsoft.com/detail/9NRCC0ZSG81R?referrer=appbadge&mode=full" target="_blank"  rel="noopener noreferrer">
-	<img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200"/>
-</a>
-
-<!-- markdownlint-restore -->
-
-#### macOS Installation Guidance
-
-If you encounter installation issues, please refer to:
-
-- Wiki: [macOS Installation Guidance](https://github.com/Achilng/floral-notepaper/wiki/macOS-%E5%AE%89%E8%A3%85%E6%8C%87%E5%BC%95-%7C-macOS-Installation-Guidance)
-- Or video (Bilibili): [Mac云课堂 - Installing software on Mac means learning to wrestle with Apple](https://www.bilibili.com/video/BV1tg411t7hN)
+1. Exit Floral Notepaper completely from the system tray.
+2. Open [GitHub Releases](https://github.com/Achilng/floral-notepaper/releases/latest) and download the latest x64 Portable EXE.
+3. Replace the old EXE with the new one, or run the new EXE from a different location. You can keep the old EXE as a backup.
+4. Restart Floral Notepaper. Your configuration and notes remain in their existing data directories.
 
 ### Building from Source
 
-Please refer to [CONTRIBUTING.md](CONTRIBUTING.md).
+Prepare the Windows, MSVC, WebView2, Node, and Rust environment described in [CONTRIBUTING.md](CONTRIBUTING.md), then run:
+
+```bash
+npm install
+npm run build:portable -- --output local-build/portable
+```
+
+Build output is written to `local-build/portable/` as an unsigned Windows x64 Portable EXE with a Git-derived dynamic version. See [Windows x64 Portable Build and Manual Release](Docs/RELEASE_WORKFLOW.md) for the version rules.
 
 ## Star History
 
 [![Star History Chart](https://star-history.dera.page/svg?repos=Achilng/floral-notepaper&type=Date&legend=top-left)](https://star-history.dera.page/#Achilng/floral-notepaper&Date)
 
-## 🌟 Contributors
+## Contributors
 
-[![contrib.rocks](https://contrib.rocks/image?repo=Achilng/floral-notepaper&max=1000)](https://contrib.rocks/image?repo=Achilng/floral-notepaper&max=1000)
-
-## Sponsors
-
-<!-- markdownlint-disable -->
-
-| <img src="https://signpath.org/assets/favicon.png" alt="SignPath Logo" width=50> | Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org/) |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-
-<!-- markdownlint-restore -->
+[![contrib.rocks](https://contrib.rocks/image?repo=Achilng/floral-notepaper&max=1000)](https://contrib.rocks)
 
 ## License
 

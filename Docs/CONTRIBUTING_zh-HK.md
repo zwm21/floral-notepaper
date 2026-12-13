@@ -8,15 +8,11 @@
 
 ### 依賴
 
-- [Node.js](https://nodejs.org/) - 20.19+ 或 22.12+
-- [Rust](https://www.rust-lang.org/tools/install) 工具鏈
-- 其他：
-
-  | 平台        | 所需依賴                                                                                                                                                                                                             |
-  | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | **macOS**   | Xcode Command Line Tools                                                                                                                                                                                             |
-  | **Linux**   | `libwebkit2gtk-4.1-dev`、`libgtk-3-dev`、`libayatana-appindicator3-dev`、`librsvg2-dev`、`libsoup-3.0-dev`                                                                                                           |
-  | **Windows** | [Microsoft Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe)、[Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)（Windows 11 或高版本 Windows 10 已內建） |
+- **Windows** — Windows 10/11，x64
+- **MSVC** — Visual Studio 2022 Build Tools，安裝「Desktop development with C++」工作負載（包含 MSVC 和 Windows SDK）
+- **WebView2** — [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)（Evergreen Runtime）
+- **Node** — [Node.js](https://nodejs.org/) 20.19+ 或 22.12+，隨附 npm
+- **Rust** — [Rust](https://www.rust-lang.org/tools/install) 穩定版工具鏈（Windows MSVC target）
 
 ### 複製與啟動
 
@@ -27,19 +23,32 @@ npm install
 
 # 啟動開發版
 npm run tauri dev
-
-# 構建正式版
-npm run tauri build
 ```
+
+### 建置 Windows x64 Portable EXE
+
+```bash
+npm run build:portable -- --output local-build/portable
+```
+
+建置產物位於 `local-build/portable/`，包含未簽署的 x64 Portable EXE 和對應的 `.exe.build-info.json` sidecar。動態版本規則見 [Windows x64 Portable 建置與手動發佈](RELEASE_WORKFLOW.md)。
 
 ## 分支與提交規範
 
-本專案採用 [Conventional Commits](https://www.conventionalcommits.org/zh-hans/) 規範。
+本專案採用 [Conventional Commits](https://www.conventionalcommits.org/zh-hant/) 規範。提交資訊和 PR 標題使用英文。
 
 ### Commit Message 格式
 
+```text
+<type>: <short description>
 ```
-<type>: <簡短描述>
+
+範例：
+
+```text
+feat: add note tagging
+fix: prevent window flicker on startup
+docs: clarify portable update steps
 ```
 
 常用 type：
@@ -53,13 +62,12 @@ npm run tauri build
 | `refactor` | 重構（既非新功能也非修復）   |
 | `perf`     | 效能優化                     |
 | `test`     | 新增或修改測試               |
-| `chore`    | 構建、CI、依賴等雜項         |
-| `ci`       | CI/CD 配置變更               |
+| `chore`    | 建置、依賴等雜項             |
 | `revert`   | 回滾提交                     |
 
 ### 分支命名
 
-分支名稱應與 commit type 對應：`feat/描述`、`fix/描述`、`refactor/描述` 等。
+分支名稱應與 commit type 對應：`feat/description`、`fix/description`、`refactor/description` 等。
 
 範例：
 
@@ -68,7 +76,7 @@ npm run tauri build
 
 ## 程式碼風格與測試
 
-提交 PR 前，請確保本機通過以下檢查。可以在每次 commit 前也跑一遍，避免 CI 掛掉後反覆修：
+提交 PR 前，請在本機通過以下檢查：
 
 ```bash
 # 後端
@@ -89,14 +97,14 @@ npx oxfmt --check                           # 格式檢查
 2. Fork 本倉庫，從 `main` 分支創建你的功能/修復分支
 3. 開發完成後，確保本機檢查全部通過
 4. 提交 PR 到 `main` 分支，**填寫 PR 模板**中的各項內容
-5. CI 必須全部通過（構建 + lint + 測試）
+5. 至少一位 maintainer **review 通過**後方可合併
+6. Maintainer 使用 **squash merge** 合入，合入後自動刪除遠端分支
 
-   > 註：CI 檢出的是 PR 分支與 `main` 合併後的程式碼（`refs/pull/<編號>/merge`），而非你分支的原始提交。
+PR 標題同樣遵循英文 Conventional Commits 格式，例如 `feat: add note tagging`。
 
-6. 至少一位 maintainer **review 通過**後方可合併
-7. Maintainer 使用 **squash merge** 合入，合入後自動刪除遠端分支
+## 發佈流程（維護者）
 
-PR 標題同樣遵循 Conventional Commits 格式，例如 `feat: 添加筆記標籤功能`。
+Windows x64 未簽署 Portable EXE 的動態版本、PE 校驗和手動 GitHub Release 發佈，請參考 [Windows x64 Portable 建置與手動發佈](RELEASE_WORKFLOW.md)。
 
 ## 問題回饋
 

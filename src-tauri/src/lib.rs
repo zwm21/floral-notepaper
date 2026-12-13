@@ -2,7 +2,6 @@ pub mod desktop;
 pub mod json_io;
 pub mod locales;
 pub mod services;
-pub mod updater;
 
 use locales::Locale;
 use services::notes::{default_store, AppConfig, AppError, Note, NoteMetadata, SaveNoteRequest};
@@ -374,7 +373,6 @@ fn cli_version_or_help_requested() -> bool {
     env::args().any(|arg| matches!(arg.as_str(), "--version" | "-V" | "--help" | "-h"))
 }
 
-#[cfg(windows)]
 fn ensure_console() {
     use windows_sys::Win32::System::Console::{AllocConsole, AttachConsole, ATTACH_PARENT_PROCESS};
 
@@ -384,9 +382,6 @@ fn ensure_console() {
         }
     }
 }
-
-#[cfg(not(windows))]
-fn ensure_console() {}
 
 fn flush_attached_console_stdout() {
     let _ = std::io::stdout().flush();
@@ -433,7 +428,6 @@ pub fn try_exit_for_cli_version_or_help() {
     std::process::exit(0);
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_cli::init())
@@ -452,16 +446,6 @@ pub fn run() {
                 let scope = app.asset_protocol_scope();
                 let _ = scope.allow_directory(data.join("images"), true);
                 let _ = scope.allow_directory(data.join("backgrounds"), true);
-            }
-            let updater_state = updater::UpdaterState::new(app.package_info().version.to_string());
-            if let Err(error) = updater_state.initialize() {
-                eprintln!("failed to initialize updater infrastructure: {error}");
-            }
-            app.manage(updater_state);
-            // MSIX installs are updated by the Microsoft Store; the scheduler
-            // must never drive in-app updates against a read-only package.
-            if !updater::platform::has_package_identity() {
-                updater::start_auto_check_scheduler(app.handle().clone());
             }
             desktop::setup_desktop(app)?;
             Ok(())
@@ -501,33 +485,9 @@ pub fn run() {
             open_tile_window,
             toggle_tile_window,
             open_note_in_editor,
-            updater::commands::update_status,
-            updater::commands::update_settings_get,
-            updater::commands::update_settings_save,
-            updater::commands::update_mirror_chyan_cdk_set,
-            updater::commands::update_mirror_chyan_cdk_clear,
-            updater::commands::update_mirror_chyan_cdk_get,
-            updater::commands::update_check,
-            updater::commands::update_download,
-            updater::commands::update_install,
-            updater::commands::update_install_prepare_report,
-            updater::commands::update_cancel,
             take_startup_file
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
-        .run(move |_app_handle, _event| {
-            #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Reopen {
-                has_visible_windows,
-                ..
-            } = _event
-            {
-                if !has_visible_windows {
-                    if let Err(error) = desktop::show_main_window(_app_handle) {
-                        eprintln!("failed to show main window on dock click: {error}");
-                    }
-                }
-            }
-        });
+        .run(|_app_handle, _event| {});
 }

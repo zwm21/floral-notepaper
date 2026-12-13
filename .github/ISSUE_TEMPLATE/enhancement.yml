@@ -47,7 +47,6 @@ body:
       multiple: true
       options:
         - Windows
-        - macOS
         - Platform-agnostic / 平台无关
         - Other / 其他
     validations:
