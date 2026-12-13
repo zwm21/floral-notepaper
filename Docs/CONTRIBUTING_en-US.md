@@ -28,10 +28,10 @@ npm run tauri dev
 ### Build a Windows x64 Portable EXE
 
 ```bash
-npm run build:portable -- --output local-build/portable
+npm run build:portable
 ```
 
-Build output is written to `local-build/portable/` and includes an unsigned x64 Portable EXE and its `.exe.build-info.json` sidecar. See [Windows x64 Portable Build and Manual Release](RELEASE_WORKFLOW.md) for the dynamic version rules.
+Build output is written to `publish/floral-notepaper-<version>-x64-portable/` and contains only the unsigned `floral-notepaper.exe`. See [Windows x64 Portable Build and Manual Release](RELEASE_WORKFLOW.md) for the dynamic version rules.
 
 ## Branch & Commit Conventions
 

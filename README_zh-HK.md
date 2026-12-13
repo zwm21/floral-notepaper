@@ -59,10 +59,14 @@
 | ------- | ---- | ------------ | ------------------------------------------------------------------------------ |
 | Windows | x64  | Portable EXE | [GitHub Releases](https://github.com/Achilng/floral-notepaper/releases/latest) |
 
-檔案名稱示例：
+發佈目錄示例：
 
-- x64：`floral-notepaper_1.2.0.6-x64.exe`
-- dirty 建置會在 `-x64` 後附加 `-d<hash>`，例如 `floral-notepaper_1.2.0.6-x64-d40bc03bb.exe`
+```text
+publish/floral-notepaper-1.2.0.6-x64-portable/
+  floral-notepaper.exe
+```
+
+dirty 建置會在目錄名後附加 `-d<hash>`，例如 `floral-notepaper-1.2.0.6-x64-portable-d40bc03bb/`。
 
 #### 執行要求
 
@@ -88,10 +92,10 @@
 
 ```bash
 npm install
-npm run build:portable -- --output local-build/portable
+npm run build:portable
 ```
 
-建置產物位於 `local-build/portable/`，為未簽署的 Windows x64 Portable EXE，並帶有 Git 派生的動態版本。版本規則見 [Windows x64 Portable 建置與手動發佈](Docs/RELEASE_WORKFLOW.md)。
+建置產物位於 `publish/floral-notepaper-<版本>-x64-portable/`，目錄內只有未簽署的 `floral-notepaper.exe`，並帶有 Git 派生的動態版本。版本規則見 [Windows x64 Portable 建置與手動發佈](Docs/RELEASE_WORKFLOW.md)。
 
 ## Star History
 

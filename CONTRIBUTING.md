@@ -28,10 +28,10 @@ npm run tauri dev
 ### 构建 Windows x64 Portable EXE
 
 ```bash
-npm run build:portable -- --output local-build/portable
+npm run build:portable
 ```
 
-构建产物位于 `local-build/portable/`，包含未签名的 x64 Portable EXE 和对应的 `.exe.build-info.json` sidecar。动态版本规则见 [Windows x64 Portable 构建与手动发布](Docs/RELEASE_WORKFLOW.md)。
+构建产物位于 `publish/floral-notepaper-<版本>-x64-portable/`，目录内只有未签名的 `floral-notepaper.exe`。动态版本规则见 [Windows x64 Portable 构建与手动发布](Docs/RELEASE_WORKFLOW.md)。
 
 ## 分支与提交规范
 

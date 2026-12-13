@@ -22,7 +22,8 @@ describe("Windows portable dynamic version", () => {
     expect(info.buildNumber).toBe(6);
     expect(info.dynamicVersion).toBe("1.2.0+6");
     expect(info.windowsVersion).toBe("1.2.0.6");
-    expect(info.artifactStem).toBe("floral-notepaper_1.2.0.6-x64");
+    expect(info.artifactStem).toBe("floral-notepaper-1.2.0.6-x64-portable");
+    expect(info.executableName).toBe("floral-notepaper.exe");
     expect(info.totalCommitCount).toBe(387);
     expect(info.versionBaseCommit).toBe(common.versionBaseCommit);
     expect(info.commitsSinceVersion).toBe(6);
@@ -39,11 +40,11 @@ describe("Windows portable dynamic version", () => {
     expect(info.buildNumber).toBe(6);
     expect(info.dynamicVersion).toBe("1.2.0+6");
     expect(info.windowsVersion).toBe("1.2.0.6");
-    expect(info.artifactStem).toBe("floral-notepaper_1.2.0.6-x64-ddeadbeef");
+    expect(info.artifactStem).toBe("floral-notepaper-1.2.0.6-x64-portable-ddeadbeef");
     expect(info.dirtyHash).toBe("deadbeef");
   });
 
-  test("build metadata is padded to five digits for sortable artifact names", () => {
+  test("build numbers are not zero-padded in package names", () => {
     const info = computeBuildInfo({
       ...common,
       commitsSinceVersion: 4,
@@ -52,7 +53,7 @@ describe("Windows portable dynamic version", () => {
 
     expect(info.dynamicVersion).toBe("1.2.0+4");
     expect(info.windowsVersion).toBe("1.2.0.4");
-    expect(info.artifactStem).toBe("floral-notepaper_1.2.0.4-x64");
+    expect(info.artifactStem).toBe("floral-notepaper-1.2.0.4-x64-portable");
   });
 
   test("dirty builds require a content fingerprint", () => {

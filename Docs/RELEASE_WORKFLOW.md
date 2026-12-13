@@ -33,10 +33,18 @@ git status --short
 在 Windows 上运行：
 
 ```bash
-npm run build:portable -- --output local-build/portable
+npm run build:portable
 ```
 
-构建必须从干净 HEAD 开始，产物写入 `local-build/portable/`。脚本使用 `tauri build --no-bundle --no-sign`，只生成未签名的 Windows x64 Portable EXE。
+脚本使用 `tauri build --no-bundle --no-sign`，只生成未签名的 Windows x64 Portable EXE，并按 PotatoVN 的发布目录形式输出：
+
+```text
+publish/
+  floral-notepaper-1.2.0.6-x64-portable/
+    floral-notepaper.exe
+```
+
+每个版本使用独立目录，目录内只保留运行文件。构建过程中的 commit、分支、提交数和 dirty 信息会打印到控制台，不生成额外 sidecar 文件。
 
 ## 4. 动态版本规则
 
@@ -48,7 +56,8 @@ npm run build:portable -- --output local-build/portable
 | `buildNumber`    | 上次 `package.json` 版本变更提交到 HEAD 的提交数，不是仓库总提交数；范围为 `0` 到 `65535` |
 | `dynamicVersion` | `baseVersion + buildNumber`，不补零                                                       |
 | `windowsVersion` | `baseVersion.buildNumber`，用于 Windows PE 数值版本                                       |
-| 文件名           | `floral-notepaper_<baseVersion>.<buildNumber>-x64[-d<hash>].exe`                          |
+| 发布目录         | `floral-notepaper-<baseVersion>.<buildNumber>-x64-portable[-d<hash>]`                     |
+| 运行文件         | `floral-notepaper.exe`                                                                    |
 
 示例：
 
@@ -56,71 +65,50 @@ npm run build:portable -- --output local-build/portable
 - 构建序号：`6`
 - 动态版本：`1.2.0+6`
 - PE 数值版本：`1.2.0.6`
-- x64 文件：`floral-notepaper_1.2.0.6-x64.exe`
+- 发布目录：`publish/floral-notepaper-1.2.0.6-x64-portable/`
+- 运行文件：`publish/floral-notepaper-1.2.0.6-x64-portable/floral-notepaper.exe`
 
-`shortCommit` 只记录在 sidecar 中，不进入文件名。构建需要完整 Git 历史，不支持 shallow clone。
+构建需要完整 Git 历史，不支持 shallow clone。
 
-## 5. Sidecar
-
-每个 EXE 旁边都会生成同名的 `.exe.build-info.json`，例如：
-
-```text
-floral-notepaper_1.2.0.6-x64.exe.build-info.json
-```
-
-Sidecar 记录构建来源与版本信息，主要字段包括：
-
-- `schemaVersion`
-- `baseVersion`、`dynamicVersion`、`windowsVersion`、`buildNumber`
-- `totalCommitCount`、`versionBaseCommit`、`commitsSinceVersion`
-- `commit`、`shortCommit`、`branch`
-- `arch`（`x64`）、`target`（`x86_64-pc-windows-msvc`）、`artifactStem`
-- `dirty`、`dirtyHash`、`builtAt`
-
-Sidecar 不参与应用运行，但用于发布前核验，并应与 EXE 一起上传到 GitHub Release。
-
-## 6. 使用 assert-pe-version.ps1 校验 PE 版本
+## 5. 使用 assert-pe-version.ps1 校验 PE 版本
 
 对 x64 EXE 运行现有校验脚本：
 
 ```powershell
 pwsh -NoProfile -File scripts/assert-pe-version.ps1 `
-  -Path "local-build/portable/floral-notepaper_1.2.0.6-x64.exe" `
+  -Path "publish/floral-notepaper-1.2.0.6-x64-portable/floral-notepaper.exe" `
   -Version "1.2.0+6"
 ```
 
 `-Version` 应传动态版本 `1.2.0+6`，而不是 PE 数值版本 `1.2.0.6`。脚本会严格比较 EXE 的 `FileVersion` 和 `ProductVersion`；任一不一致都会失败。
 
-## 7. dirty 的含义
+## 6. dirty 的含义
 
 当 `git status --porcelain` 非空时，构建为 dirty：
 
 - dirty 不增加 `buildNumber`，也不改变 `dynamicVersion` 或 `windowsVersion`
-- 文件名在 `-x64` 后追加 `-d<hash>`，例如 `floral-notepaper_1.2.0.6-x64-d40bc03bb.exe`
+- 发布目录名在 `-portable` 后追加 `-d<hash>`，例如 `floral-notepaper-1.2.0.6-x64-portable-d40bc03bb/`
 - `<hash>` 是 8 位小写十六进制指纹，根据已跟踪改动的二进制 diff，以及未被忽略的未跟踪文件路径和内容计算
 - 相同 dirty 内容得到相同指纹；任何已跟踪或未跟踪内容变化都会得到不同指纹
-- Sidecar 中会记录 `dirty: true` 和对应的 `dirtyHash`
 
-Release 资产必须来自干净 HEAD，因此文件名不应包含 `-d<hash>`，Sidecar 中应为 `dirty: false`。
+Release 资产必须来自干净 HEAD，因此发布目录名不应包含 `-d<hash>`。
 
-## 8. 手动上传 GitHub Release
+## 7. 手动上传 GitHub Release
 
 1. 从干净 HEAD 完成 x64 构建。
-2. 核对 Sidecar 中的 `commit`、`arch`、`dynamicVersion` 和 `dirty`，确认 `arch` 为 `x64` 且 `dirty` 为 `false`。
+2. 确认构建日志中的 `arch` 为 `x64`、`dirty` 为 `no`。
 3. 对 EXE 运行 `scripts/assert-pe-version.ps1`，确认 PE 版本通过。
 4. 在 GitHub Releases 页面为对应版本创建 Release。
-5. 手动上传 x64 EXE 和对应的 `.exe.build-info.json` sidecar。
-6. 核对资产名称、x64 标识和版本后再发布 Release。
+5. 手动上传发布目录中的 `floral-notepaper.exe`。
+6. 核对资产名称和版本后再发布 Release。
 
 所有上传的 EXE 均为未签名文件，不依赖外部签名或自动发布服务。
 
-## 9. 手动更新
+## 8. 手动更新
 
 用户需要手动更新：
 
 1. 从托盘完全退出花笺。
-2. 从 GitHub Releases 下载最新的 x64 Portable EXE。
-3. 替换旧 EXE，或将新 EXE 放到新的位置运行。
-4. 重新启动花笺。
-
-配置仍保存在 `%APPDATA%\floral-notepaper`，笔记仍保存在 `Documents\花笺`（除非用户更改了数据目录）。替换或移动 Portable EXE 不会迁移或删除这些数据，应用也不会自动安装更新。
+2. 前往 [GitHub Releases](https://github.com/Achilng/floral-notepaper/releases/latest) 下载最新的 x64 Portable EXE。
+3. 关闭旧进程，用新 EXE 覆盖旧 EXE。
+4. 重新启动花笺。配置和笔记仍保留在原有数据目录中。

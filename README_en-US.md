@@ -59,10 +59,14 @@ Floral Notepaper is available only as an x64 portable Windows 10/11 EXE. Downloa
 | ------- | ---- | ------------ | ------------------------------------------------------------------------------ |
 | Windows | x64  | Portable EXE | [GitHub Releases](https://github.com/Achilng/floral-notepaper/releases/latest) |
 
-Example filenames:
+Example package layout:
 
-- x64: `floral-notepaper_1.2.0.6-x64.exe`
-- Dirty builds append `-d<hash>` after `-x64`, for example `floral-notepaper_1.2.0.6-x64-d40bc03bb.exe`
+```text
+publish/floral-notepaper-1.2.0.6-x64-portable/
+  floral-notepaper.exe
+```
+
+Dirty builds append `-d<hash>` to the directory name, for example `floral-notepaper-1.2.0.6-x64-portable-d40bc03bb/`.
 
 #### Runtime Requirements
 
@@ -88,10 +92,10 @@ Prepare the Windows, MSVC, WebView2, Node, and Rust environment described in [CO
 
 ```bash
 npm install
-npm run build:portable -- --output local-build/portable
+npm run build:portable
 ```
 
-Build output is written to `local-build/portable/` as an unsigned Windows x64 Portable EXE with a Git-derived dynamic version. See [Windows x64 Portable Build and Manual Release](Docs/RELEASE_WORKFLOW.md) for the version rules.
+Build output is written to `publish/floral-notepaper-<version>-x64-portable/` and contains only the unsigned `floral-notepaper.exe` with a Git-derived dynamic version. See [Windows x64 Portable Build and Manual Release](Docs/RELEASE_WORKFLOW.md) for the version rules.
 
 ## Star History
 

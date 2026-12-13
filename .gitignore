@@ -16,6 +16,7 @@ obj/
 [Dd]ebug/
 [Rr]elease/
 local-build/
+publish/
 x64/
 x86/
 

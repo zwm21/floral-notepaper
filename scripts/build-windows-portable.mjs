@@ -136,7 +136,7 @@ export function computeBuildInfo({
   const dynamicVersion = `${baseVersion}+${buildNumber}`;
   const windowsVersion = `${baseVersion}.${buildNumber}`;
   const artifactStem =
-    `floral-notepaper_${baseVersion}.${buildNumber}-x64` + (dirty ? `-d${dirtyHash}` : "");
+    `floral-notepaper-${baseVersion}.${buildNumber}-x64-portable` + (dirty ? `-d${dirtyHash}` : "");
 
   return {
     schemaVersion: 1,
@@ -156,12 +156,13 @@ export function computeBuildInfo({
     dirtyHash,
     builtAt,
     artifactStem,
+    executableName: "floral-notepaper.exe",
   };
 }
 
 function parseArgs(argv) {
   const options = {
-    output: "local-build/portable",
+    output: "publish",
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -187,7 +188,7 @@ function printUsage() {
     [
       "Usage: npm run build:portable -- [--output <path>]",
       "",
-      "Builds an unsigned Windows portable EXE with a Git-derived dynamic version.",
+      "Builds an unsigned Windows x64 portable package under publish/<name>-<version>-x64-portable/.",
     ].join("\n"),
   );
 }
@@ -282,13 +283,13 @@ function main() {
     throw new Error(`Built executable was not found: ${binaryPath}`);
   }
 
-  const executablePath = path.join(outputRoot, `${buildInfo.artifactStem}.exe`);
+  const packageDir = path.join(outputRoot, buildInfo.artifactStem);
+  fs.mkdirSync(packageDir, { recursive: true });
+  const executablePath = path.join(packageDir, buildInfo.executableName);
   fs.copyFileSync(binaryPath, executablePath);
-  const sidecarPath = `${executablePath}.build-info.json`;
-  fs.writeFileSync(sidecarPath, `${JSON.stringify(buildInfo, null, 2)}\n`);
 
-  console.log(`\nPortable executable: ${executablePath}`);
-  console.log(`Build info: ${sidecarPath}`);
+  console.log(`\nPortable package: ${packageDir}`);
+  console.log(`Executable: ${executablePath}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
