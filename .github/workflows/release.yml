@@ -2,6 +2,8 @@ name: Release
 
 on:
   push:
+    branches:
+      - "**"
     tags:
       - "v*"
   workflow_dispatch:
@@ -57,7 +59,7 @@ on:
         required: false
 
 concurrency:
-  group: release-${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+  group: release-${{ github.event_name == 'push' && github.sha || inputs.tag }}
   cancel-in-progress: false
 
 permissions: {}
@@ -65,14 +67,15 @@ permissions: {}
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   RUST_TOOLCHAIN: "1.96.1"
-  RELEASE_SOURCE_REF: ${{ github.event_name == 'push' && github.ref || inputs.tag }}
+  RELEASE_SOURCE_REF: ${{ github.event_name == 'push' && github.sha || inputs.tag }}
 
 jobs:
   validate-release:
     name: Validate release source
+    if: github.event_name != 'push' || github.event.deleted != true
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     outputs:
       commit: ${{ steps.release.outputs.commit }}
       version: ${{ steps.release.outputs.version }}
@@ -91,6 +94,7 @@ jobs:
         env:
           INPUT_TAG: ${{ inputs.tag }}
           REBUILD_MODE: ${{ inputs.rebuild }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
 
@@ -104,14 +108,13 @@ jobs:
               echo "rebuild requires the tag input." >&2
               exit 1
             fi
-          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+          elif [[ -n "$INPUT_TAG" ]]; then
             tag="$INPUT_TAG"
-            if [[ -z "$tag" ]]; then
-              echo "$GITHUB_EVENT_NAME requires the tag input." >&2
-              exit 1
-            fi
-          elif [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+          elif [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "tag" ]]; then
             tag="$GITHUB_REF_NAME"
+            release_commit="$(git rev-parse "${GITHUB_SHA}^{commit}")"
+          elif [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "branch" ]]; then
+            tag="v${package_version}"
             release_commit="$(git rev-parse "${GITHUB_SHA}^{commit}")"
           else
             echo "Unsupported release source: $GITHUB_REF_TYPE $GITHUB_REF_NAME" >&2
@@ -147,10 +150,7 @@ jobs:
             cargo_version="$(awk -F '"' '/^version = "/ { print $2; exit }' src-tauri/Cargo.toml)"
           fi
 
-          git fetch --no-tags origin \
-            '+refs/heads/main:refs/remotes/origin/main'
-
-          remote_tag_commit="$(
+          get_remote_tag_commit() {
             git ls-remote origin \
               "refs/tags/${tag}" \
               "refs/tags/${tag}^{}" |
@@ -162,24 +162,42 @@ jobs:
                   else print direct
                 }
               '
-          )"
-          if [[ -z "$remote_tag_commit" ]]; then
-            echo "Release tag no longer exists on origin: $tag" >&2
-            exit 1
-          fi
+          }
 
-          if [[ "$REBUILD_MODE" != "true" && "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "tag" ]]; then
-            if [[ "$remote_tag_commit" != "$release_commit" ]]; then
-              echo "Release tag $tag moved: expected $release_commit, got $remote_tag_commit." >&2
+          remote_tag_commit="$(get_remote_tag_commit)"
+          create_tag=false
+
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "branch" ]]; then
+            if [[ -z "$remote_tag_commit" ]]; then
+              create_tag=true
+            elif [[ "$remote_tag_commit" != "$release_commit" ]]; then
+              echo "Release tag $tag already points to $remote_tag_commit; expected $release_commit. Refusing to move it." >&2
               exit 1
             fi
           else
-            release_commit="$remote_tag_commit"
+            if [[ -z "$remote_tag_commit" ]]; then
+              echo "Release tag no longer exists on origin: $tag" >&2
+              exit 1
+            fi
+
+            if [[ "$REBUILD_MODE" != "true" && "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "tag" ]]; then
+              if [[ "$remote_tag_commit" != "$release_commit" ]]; then
+                echo "Release tag $tag moved: expected $release_commit, got $remote_tag_commit." >&2
+                exit 1
+              fi
+            else
+              release_commit="$remote_tag_commit"
+            fi
           fi
 
-          if ! git merge-base --is-ancestor "$release_commit" refs/remotes/origin/main; then
-            echo "Release tag $tag must point to a commit contained in main." >&2
-            exit 1
+          if [[ "$GITHUB_EVENT_NAME" != "push" || "$GITHUB_REF_TYPE" != "branch" ]]; then
+            git fetch --no-tags origin \
+              '+refs/heads/main:refs/remotes/origin/main'
+
+            if ! git merge-base --is-ancestor "$release_commit" refs/remotes/origin/main; then
+              echo "Release tag $tag must point to a commit contained in main." >&2
+              exit 1
+            fi
           fi
 
           for entry in \
@@ -196,8 +214,7 @@ jobs:
 
           release_note_file="Docs/release-note/${version}.md"
           if [[ ! -f "$release_note_file" ]]; then
-            echo "Release note file not found: $release_note_file" >&2
-            exit 1
+            echo "::notice::Release note $release_note_file is missing; it will be generated from commit $release_commit."
           fi
 
           executable_targets=()
@@ -237,6 +254,24 @@ jobs:
           if [[ "$install_mode" != "both" ]]; then
             echo "The release workflow tests Current User and All Users installs, but installMode is $install_mode." >&2
             exit 1
+          fi
+
+          if [[ "$create_tag" == "true" ]]; then
+            if ! gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+                -f ref="refs/tags/${tag}" \
+                -f sha="$release_commit" >/dev/null; then
+              remote_tag_commit="$(get_remote_tag_commit)"
+              if [[ "$remote_tag_commit" != "$release_commit" ]]; then
+                echo "Could not create release tag $tag at $release_commit; remote tag is ${remote_tag_commit:-<missing>}." >&2
+                exit 1
+              fi
+            fi
+
+            remote_tag_commit="$(get_remote_tag_commit)"
+            if [[ "$remote_tag_commit" != "$release_commit" ]]; then
+              echo "Release tag $tag does not point to $release_commit after creation." >&2
+              exit 1
+            fi
           fi
 
           {
@@ -501,10 +536,21 @@ jobs:
           RELEASE_COMMIT: ${{ needs.validate-release.outputs.commit }}
           RELEASE_TAG: ${{ needs.validate-release.outputs.tag }}
         run: |
-          bash scripts/verify-release-tag.sh \
-            --commit "$RELEASE_COMMIT" \
-            --tag "$RELEASE_TAG" \
-            --context "binary signing"
+          set -euo pipefail
+
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "branch" ]]; then
+            git fetch --no-tags origin "+refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+            actual_commit="$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")"
+            if [[ "$actual_commit" != "$RELEASE_COMMIT" ]]; then
+              echo "Release tag $RELEASE_TAG was deleted or moved: expected $RELEASE_COMMIT, got $actual_commit." >&2
+              exit 1
+            fi
+          else
+            bash scripts/verify-release-tag.sh \
+              --commit "$RELEASE_COMMIT" \
+              --tag "$RELEASE_TAG" \
+              --context "binary signing"
+          fi
 
       - name: Submit binary signing request
         uses: signpath/github-action-submit-signing-request@b9d91eadd323de506c0c81cf0c7fe7438f3360fd # v2
@@ -743,10 +789,21 @@ jobs:
           RELEASE_COMMIT: ${{ needs.validate-release.outputs.commit }}
           RELEASE_TAG: ${{ needs.validate-release.outputs.tag }}
         run: |
-          bash scripts/verify-release-tag.sh \
-            --commit "$RELEASE_COMMIT" \
-            --tag "$RELEASE_TAG" \
-            --context "installer signing"
+          set -euo pipefail
+
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "branch" ]]; then
+            git fetch --no-tags origin "+refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+            actual_commit="$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")"
+            if [[ "$actual_commit" != "$RELEASE_COMMIT" ]]; then
+              echo "Release tag $RELEASE_TAG was deleted or moved: expected $RELEASE_COMMIT, got $actual_commit." >&2
+              exit 1
+            fi
+          else
+            bash scripts/verify-release-tag.sh \
+              --commit "$RELEASE_COMMIT" \
+              --tag "$RELEASE_TAG" \
+              --context "installer signing"
+          fi
 
       - name: Submit installer signing request
         uses: signpath/github-action-submit-signing-request@b9d91eadd323de506c0c81cf0c7fe7438f3360fd # v2
@@ -1114,10 +1171,21 @@ jobs:
           RELEASE_COMMIT: ${{ needs.validate-release.outputs.commit }}
           RELEASE_TAG: ${{ needs.validate-release.outputs.tag }}
         run: |
-          bash scripts/verify-release-tag.sh \
-            --commit "$RELEASE_COMMIT" \
-            --tag "$RELEASE_TAG" \
-            --context "AArch64 binary signing"
+          set -euo pipefail
+
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "branch" ]]; then
+            git fetch --no-tags origin "+refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+            actual_commit="$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")"
+            if [[ "$actual_commit" != "$RELEASE_COMMIT" ]]; then
+              echo "Release tag $RELEASE_TAG was deleted or moved: expected $RELEASE_COMMIT, got $actual_commit." >&2
+              exit 1
+            fi
+          else
+            bash scripts/verify-release-tag.sh \
+              --commit "$RELEASE_COMMIT" \
+              --tag "$RELEASE_TAG" \
+              --context "AArch64 binary signing"
+          fi
 
       - name: Submit AArch64 binary signing request
         uses: signpath/github-action-submit-signing-request@b9d91eadd323de506c0c81cf0c7fe7438f3360fd # v2
@@ -1353,10 +1421,21 @@ jobs:
           RELEASE_COMMIT: ${{ needs.validate-release.outputs.commit }}
           RELEASE_TAG: ${{ needs.validate-release.outputs.tag }}
         run: |
-          bash scripts/verify-release-tag.sh \
-            --commit "$RELEASE_COMMIT" \
-            --tag "$RELEASE_TAG" \
-            --context "AArch64 installer signing"
+          set -euo pipefail
+
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "branch" ]]; then
+            git fetch --no-tags origin "+refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+            actual_commit="$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")"
+            if [[ "$actual_commit" != "$RELEASE_COMMIT" ]]; then
+              echo "Release tag $RELEASE_TAG was deleted or moved: expected $RELEASE_COMMIT, got $actual_commit." >&2
+              exit 1
+            fi
+          else
+            bash scripts/verify-release-tag.sh \
+              --commit "$RELEASE_COMMIT" \
+              --tag "$RELEASE_TAG" \
+              --context "AArch64 installer signing"
+          fi
 
       - name: Submit AArch64 installer signing request
         uses: signpath/github-action-submit-signing-request@b9d91eadd323de506c0c81cf0c7fe7438f3360fd # v2
@@ -1606,10 +1685,21 @@ jobs:
           RELEASE_COMMIT: ${{ needs.validate-release.outputs.commit }}
           RELEASE_TAG: ${{ needs.validate-release.outputs.tag }}
         run: |
-          bash scripts/verify-release-tag.sh \
-            --commit "$RELEASE_COMMIT" \
-            --tag "$RELEASE_TAG" \
-            --context "MSIX self-signing (${{ matrix.arch }})"
+          set -euo pipefail
+
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "branch" ]]; then
+            git fetch --no-tags origin "+refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+            actual_commit="$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")"
+            if [[ "$actual_commit" != "$RELEASE_COMMIT" ]]; then
+              echo "Release tag $RELEASE_TAG was deleted or moved: expected $RELEASE_COMMIT, got $actual_commit." >&2
+              exit 1
+            fi
+          else
+            bash scripts/verify-release-tag.sh \
+              --commit "$RELEASE_COMMIT" \
+              --tag "$RELEASE_TAG" \
+              --context "MSIX self-signing (${{ matrix.arch }})"
+          fi
 
       - name: Download signed Windows binaries
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
@@ -1903,7 +1993,7 @@ jobs:
   publish-msix-store:
     name: Publish MSIX to Microsoft Store
     needs: [validate-release, build-windows-msix, verify-windows-msix-install]
-    # Store 发布仅支持显式启用开关的手动 Release/Rebuild；Tag push 永不发布。
+    # Store 发布仅支持显式启用开关的手动 Release；branch/tag push 永不发布。
     if: |
       github.event_name == 'workflow_dispatch' &&
         inputs['publish-to-store'] == 'true'
@@ -2289,7 +2379,7 @@ jobs:
           retention-days: 7
 
   publish-draft-release:
-    name: Publish verified assets to draft release
+    name: Publish verified assets to GitHub Release
     if: inputs.rebuild != true
     needs:
       - validate-release
@@ -2411,7 +2501,7 @@ jobs:
             | sed 's#  release-assets/#  #' \
             > release-assets/SHA256SUMS.txt
 
-      - name: Create or update draft release
+      - name: Create or update release and publish
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -2421,19 +2511,51 @@ jobs:
         run: |
           set -euo pipefail
 
-          bash scripts/verify-release-tag.sh \
-            --commit "$RELEASE_COMMIT" \
-            --tag "$RELEASE_TAG" \
-            --context "publishing"
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "branch" ]]; then
+            git fetch --no-tags origin "+refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+            actual_commit="$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")"
+            if [[ "$actual_commit" != "$RELEASE_COMMIT" ]]; then
+              echo "Release tag $RELEASE_TAG was deleted or moved: expected $RELEASE_COMMIT, got $actual_commit." >&2
+              exit 1
+            fi
+          else
+            bash scripts/verify-release-tag.sh \
+              --commit "$RELEASE_COMMIT" \
+              --tag "$RELEASE_TAG" \
+              --context "publishing"
+          fi
 
-          release_note_file="Docs/release-note/${RELEASE_VERSION}.md"
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            is_draft="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')"
+          if is_draft="$(gh release view "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --json isDraft --jq '.isDraft' 2>/dev/null)"; then
             if [[ "$is_draft" != "true" ]]; then
               echo "Release $RELEASE_TAG is already published and will not be overwritten." >&2
               exit 1
             fi
+          else
+            is_draft="false"
+          fi
 
+          release_note_file="$RUNNER_TEMP/release-note-${RELEASE_VERSION}.md"
+          if [[ -f "Docs/release-note/${RELEASE_VERSION}.md" ]]; then
+            cp "Docs/release-note/${RELEASE_VERSION}.md" "$release_note_file"
+          else
+            commit_message="$(git show -s --format=%B "$RELEASE_COMMIT")"
+            if [[ -z "${commit_message//[[:space:]]/}" ]]; then
+              commit_message="No commit message provided."
+            fi
+
+            {
+              printf '## %s\n\n' "$RELEASE_TAG"
+              printf -- '- Commit: `%s`\n' "$RELEASE_COMMIT"
+              printf -- '- Author: %s\n' "$(git show -s --format=%an "$RELEASE_COMMIT")"
+              printf -- '- Date: %s\n\n' "$(git show -s --format=%cI "$RELEASE_COMMIT")"
+              printf '### Commit message\n\n'
+              printf '%s\n' "$commit_message"
+            } > "$release_note_file"
+          fi
+
+          if [[ "$is_draft" == "true" ]]; then
             gh release edit "$RELEASE_TAG" \
               --repo "$GITHUB_REPOSITORY" \
               --draft \
@@ -2451,6 +2573,17 @@ jobs:
           gh release upload "$RELEASE_TAG" release-assets/* \
             --repo "$GITHUB_REPOSITORY" \
             --clobber
+
+          gh release edit "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft=false
+
+          if [[ "$(gh release view "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --json isDraft --jq '.isDraft')" != "false" ]]; then
+            echo "Release $RELEASE_TAG is still a draft after publishing." >&2
+            exit 1
+          fi
 
   upload-to-existing-release:
     name: Upload artifacts to existing release
