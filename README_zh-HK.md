@@ -61,8 +61,8 @@
 
 檔案名稱示例：
 
-- x64：`floral-notepaper_1.2.0.00006-gfbd71ce-x64.exe`
-- dirty 建置會在 `-x64` 後附加 `-d<hash>`，例如 `floral-notepaper_1.2.0.00006-gfbd71ce-x64-d40bc03bb.exe`
+- x64：`floral-notepaper_1.2.0.6-x64.exe`
+- dirty 建置會在 `-x64` 後附加 `-d<hash>`，例如 `floral-notepaper_1.2.0.6-x64-d40bc03bb.exe`
 
 #### 執行要求
 

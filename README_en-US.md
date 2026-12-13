@@ -61,8 +61,8 @@ Floral Notepaper is available only as an x64 portable Windows 10/11 EXE. Downloa
 
 Example filenames:
 
-- x64: `floral-notepaper_1.2.0.00006-gfbd71ce-x64.exe`
-- Dirty builds append `-d<hash>` after `-x64`, for example `floral-notepaper_1.2.0.00006-gfbd71ce-x64-d40bc03bb.exe`
+- x64: `floral-notepaper_1.2.0.6-x64.exe`
+- Dirty builds append `-d<hash>` after `-x64`, for example `floral-notepaper_1.2.0.6-x64-d40bc03bb.exe`
 
 #### Runtime Requirements
 

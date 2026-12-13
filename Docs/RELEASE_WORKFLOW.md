@@ -46,26 +46,26 @@ npm run build:portable -- --output local-build/portable
 | ---------------- | ----------------------------------------------------------------------------------------- |
 | `baseVersion`    | `package.json` 中的稳定 `MAJOR.MINOR.PATCH`                                               |
 | `buildNumber`    | 上次 `package.json` 版本变更提交到 HEAD 的提交数，不是仓库总提交数；范围为 `0` 到 `65535` |
-| `dynamicVersion` | `baseVersion + BBBBB`，其中 `BBBBB` 是左侧补零到 5 位的构建序号                           |
-| `windowsVersion` | `baseVersion.BBBBB`，用于 Windows PE 数值版本，不补零                                     |
-| 文件名           | `floral-notepaper_<baseVersion>.<BBBBB>-g<shortCommit>-x64[-d<hash>].exe`                 |
+| `dynamicVersion` | `baseVersion + buildNumber`，不补零                                                       |
+| `windowsVersion` | `baseVersion.buildNumber`，用于 Windows PE 数值版本                                       |
+| 文件名           | `floral-notepaper_<baseVersion>.<buildNumber>-x64[-d<hash>].exe`                          |
 
 示例：
 
 - 基础版本：`1.2.0`
 - 构建序号：`6`
-- 动态版本：`1.2.0+00006`
+- 动态版本：`1.2.0+6`
 - PE 数值版本：`1.2.0.6`
-- x64 文件：`floral-notepaper_1.2.0.00006-gfbd71ce-x64.exe`
+- x64 文件：`floral-notepaper_1.2.0.6-x64.exe`
 
-`shortCommit` 是 Git 生成的 7 位短 commit。构建需要完整 Git 历史，不支持 shallow clone。
+`shortCommit` 只记录在 sidecar 中，不进入文件名。构建需要完整 Git 历史，不支持 shallow clone。
 
 ## 5. Sidecar
 
 每个 EXE 旁边都会生成同名的 `.exe.build-info.json`，例如：
 
 ```text
-floral-notepaper_1.2.0.00006-gfbd71ce-x64.exe.build-info.json
+floral-notepaper_1.2.0.6-x64.exe.build-info.json
 ```
 
 Sidecar 记录构建来源与版本信息，主要字段包括：
@@ -85,18 +85,18 @@ Sidecar 不参与应用运行，但用于发布前核验，并应与 EXE 一起�
 
 ```powershell
 pwsh -NoProfile -File scripts/assert-pe-version.ps1 `
-  -Path "local-build/portable/floral-notepaper_1.2.0.00006-gfbd71ce-x64.exe" `
-  -Version "1.2.0+00006"
+  -Path "local-build/portable/floral-notepaper_1.2.0.6-x64.exe" `
+  -Version "1.2.0+6"
 ```
 
-`-Version` 应传动态版本 `1.2.0+00006`，而不是 PE 数值版本 `1.2.0.6`。脚本会严格比较 EXE 的 `FileVersion` 和 `ProductVersion`；任一不一致都会失败。
+`-Version` 应传动态版本 `1.2.0+6`，而不是 PE 数值版本 `1.2.0.6`。脚本会严格比较 EXE 的 `FileVersion` 和 `ProductVersion`；任一不一致都会失败。
 
 ## 7. dirty 的含义
 
 当 `git status --porcelain` 非空时，构建为 dirty：
 
 - dirty 不增加 `buildNumber`，也不改变 `dynamicVersion` 或 `windowsVersion`
-- 文件名在 `-x64` 后追加 `-d<hash>`，例如 `floral-notepaper_1.2.0.00006-gfbd71ce-x64-d40bc03bb.exe`
+- 文件名在 `-x64` 后追加 `-d<hash>`，例如 `floral-notepaper_1.2.0.6-x64-d40bc03bb.exe`
 - `<hash>` 是 8 位小写十六进制指纹，根据已跟踪改动的二进制 diff，以及未被忽略的未跟踪文件路径和内容计算
 - 相同 dirty 内容得到相同指纹；任何已跟踪或未跟踪内容变化都会得到不同指纹
 - Sidecar 中会记录 `dirty: true` 和对应的 `dirtyHash`

@@ -133,12 +133,10 @@ export function computeBuildInfo({
     throw new Error(`Dynamic Windows build number exceeds 65535: ${buildNumber}`);
   }
 
-  const paddedBuildNumber = String(buildNumber).padStart(5, "0");
-  const dynamicVersion = `${baseVersion}+${paddedBuildNumber}`;
+  const dynamicVersion = `${baseVersion}+${buildNumber}`;
   const windowsVersion = `${baseVersion}.${buildNumber}`;
   const artifactStem =
-    `floral-notepaper_${baseVersion}.${paddedBuildNumber}-g${shortCommit}-x64` +
-    (dirty ? `-d${dirtyHash}` : "");
+    `floral-notepaper_${baseVersion}.${buildNumber}-x64` + (dirty ? `-d${dirtyHash}` : "");
 
   return {
     schemaVersion: 1,
