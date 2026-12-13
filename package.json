@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node scripts/fetch-contributors.mjs && vite",
     "build": "node scripts/fetch-contributors.mjs && tsc && vite build",
+    "build:portable": "node scripts/build-windows-portable.mjs",
     "test": "vitest run",
     "lint": "oxlint",
     "fmt": "oxfmt",

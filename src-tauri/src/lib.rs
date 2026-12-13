@@ -396,7 +396,7 @@ fn print_cli_version() {
     let _ = writeln!(
         std::io::stdout(),
         "floral-notepaper {}",
-        env!("CARGO_PKG_VERSION")
+        env!("TAURI_CONF_VERSION")
     );
     flush_attached_console_stdout();
 }
@@ -405,7 +405,7 @@ fn print_cli_help() {
     let _ = writeln!(
         std::io::stdout(),
         "floral-notepaper {}\nFloral Notepaper - lightweight local note app\n\nUSAGE:\n    floral-notepaper [OPTIONS]\n\nOPTIONS:\n    -V, --version\n            Print version\n    -h, --help\n            Print help",
-        env!("CARGO_PKG_VERSION"),
+        env!("TAURI_CONF_VERSION"),
     );
     flush_attached_console_stdout();
 }
