@@ -41,6 +41,9 @@
   --color-shadow: rgba(26, 26, 24, 0.06);
   --color-shadow-deep: rgba(26, 26, 24, 0.12);
   --color-danger-bg: #fef2f2;
+  --color-caution: #b34d3d;
+  --color-caution-bg: rgba(196, 92, 74, 0.07);
+  --color-caution-border: rgba(196, 92, 74, 0.24);
 
   --font-display:
     "HarmonyOS Sans SC", -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC",
@@ -59,7 +62,8 @@
   --heatmap-1: #2d5a3d;
   --heatmap-2: #4f8a63;
   --heatmap-3: #8fbd97;
-  --heatmap-4: #c4e6b5;
+  --heatmap-4: #b7dda6;
+  --todo-row-hover: rgba(26, 26, 24, 0.04);
 }
 
 :root[data-theme="dark"] {
@@ -67,7 +71,8 @@
   --heatmap-1: #245c38;
   --heatmap-2: #347a4b;
   --heatmap-3: #58a66c;
-  --heatmap-4: #93d59b;
+  --heatmap-4: #7fc98b;
+  --todo-row-hover: rgba(255, 255, 255, 0.06);
   --color-paper: #222120;
   --color-paper-warm: #2c2a27;
   --color-paper-deep: #3c3935;
@@ -84,6 +89,9 @@
   --color-shadow: rgba(0, 0, 0, 0.3);
   --color-shadow-deep: rgba(0, 0, 0, 0.5);
   --color-danger-bg: rgba(220, 38, 38, 0.15);
+  --color-caution: #e87462;
+  --color-caution-bg: rgba(232, 116, 98, 0.09);
+  --color-caution-border: rgba(232, 116, 98, 0.26);
 }
 
 /* Theme transition — applied briefly during theme switch for a uniform crossfade */
@@ -254,7 +262,8 @@ input::placeholder {
 .heatmap-marker-pending {
   right: 1px;
   top: 1px;
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--color-ink);
+  box-shadow: 0 0 0 0.5px var(--color-cloud);
 }
 
 .heatmap-marker-missed {
@@ -277,6 +286,11 @@ input::placeholder {
   left: 1px;
   bottom: 1px;
   background: #d8b25a;
+}
+
+.todo-tile-input::placeholder {
+  color: var(--tile-empty-color);
+  opacity: 1;
 }
 
 /* Noise texture overlay for paper feel */

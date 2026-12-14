@@ -79,12 +79,12 @@ export function HeatmapView() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-4">
-      <header className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-paper-deep/40 bg-paper/55 px-4 py-3 backdrop-blur-[1px]">
+      <header className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-paper-deep/40 bg-paper/55 px-4 py-2.5 backdrop-blur-[1px]">
         <div>
-          <h1 className="font-display text-[22px] font-semibold tracking-wide text-ink">
+          <h1 className="font-display text-[20px] font-semibold tracking-wide text-ink">
             {t("heatmap.title")}
           </h1>
-          <p className="mt-0.5 text-[11px] text-ink-ghost">{t("heatmap.subtitle")}</p>
+          <p className="mt-0.5 text-[10px] text-ink-faint">{t("heatmap.subtitle")}</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -296,29 +296,41 @@ export function HeatmapView() {
               ))}
             </div>
             <div
-              className="mt-3 flex h-12 items-end gap-1"
+              className="mt-3 grid grid-cols-12 gap-1"
               aria-label={t("heatmap.monthlyCompleted")}
             >
               {summary.monthlyCompleted.map((count, index) => (
                 <div
                   key={monthLabels[index]}
-                  className="flex h-full min-w-0 flex-1 items-end rounded-sm bg-paper-deep/15"
+                  className="flex min-w-0 flex-col items-center gap-1"
+                  data-heatmap-month={index + 1}
+                  data-heatmap-month-count={count}
                   title={t("heatmap.monthlyCompletion", {
                     month: monthLabels[index],
                     completed: count,
                   })}
                 >
-                  <div
-                    className="w-full rounded-sm bg-bamboo/70"
-                    style={{ height: `${Math.max(4, (count / maxMonthlyCompleted) * 100)}%` }}
-                  />
+                  <div className="flex h-9 w-full items-end justify-center rounded-sm bg-paper-deep/10">
+                    {count > 0 ? (
+                      <div
+                        className="w-2.5 rounded-sm bg-bamboo/75"
+                        data-heatmap-month-bar="filled"
+                        style={{ height: `${Math.max(8, (count / maxMonthlyCompleted) * 100)}%` }}
+                      />
+                    ) : (
+                      <div className="h-px w-2.5 bg-paper-deep/45" data-heatmap-month-bar="empty" />
+                    )}
+                  </div>
+                  <span className="max-w-full truncate text-[8px] leading-none text-ink-faint">
+                    {monthLabels[index]}
+                  </span>
                 </div>
               ))}
             </div>
           </section>
         </div>
 
-        <div className="h-[460px] min-h-0 max-[1100px]:h-[520px]">
+        <div className="h-[clamp(360px,calc(100dvh-250px),520px)] min-h-0 max-[1100px]:h-[520px]">
           <DayDetailPanel
             date={selectedDate}
             today={today}

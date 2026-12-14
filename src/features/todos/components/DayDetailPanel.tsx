@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { MarkdownPreviewLazy as MarkdownPreview } from "../../markdown/MarkdownPreviewLazy";
 import { formatDisplayDate, formatShortDate, isPastDateKey } from "../date";
@@ -11,6 +12,36 @@ interface DayDetailPanelProps {
   loading: boolean;
   error: string | null;
   onOpenToday?: () => void;
+}
+
+function DayDetailGroup({
+  name,
+  title,
+  count,
+  tone = "default",
+  children,
+}: {
+  name: string;
+  title: string;
+  count: number;
+  tone?: "default" | "bamboo" | "caution";
+  children: ReactNode;
+}) {
+  return (
+    <div data-day-detail-group={name} data-day-detail-count={count}>
+      <h3
+        className={`mb-1.5 flex items-center justify-between gap-2 text-[11px] font-medium tracking-wide ${
+          tone === "bamboo" ? "text-bamboo" : tone === "caution" ? "text-caution" : "text-ink-faint"
+        }`}
+      >
+        <span>{title}</span>
+        <span className="rounded-full bg-paper-deep/30 px-1.5 py-0.5 font-mono text-[9px] tabular-nums text-ink-faint">
+          {count}
+        </span>
+      </h3>
+      <div className="space-y-1">{children}</div>
+    </div>
+  );
 }
 
 export function DayDetailPanel({
@@ -52,125 +83,137 @@ export function DayDetailPanel({
         </p>
       </header>
 
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
-        {error && <p className="text-[12px] text-red-500">{error}</p>}
-        {loading && !day && <p className="text-[12px] text-ink-ghost">{t("common.loading")}</p>}
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3.5">
+        {error && <p className="text-[11px] text-caution">{error}</p>}
+        {loading && !day && <p className="text-[11px] text-ink-faint">{t("common.loading")}</p>}
 
         {completedDaily.length + completedTemporary.length > 0 && (
-          <div>
-            <h3 className="mb-2 text-[11px] font-medium tracking-wide text-bamboo">
-              {t("heatmap.completedDaily")} / {t("heatmap.completedTemporary")}
-            </h3>
-            <div className="space-y-2">
-              {completedDaily.map((item) => (
-                <TodoCheckRow
-                  key={`daily-${item.todo.id}`}
-                  title={item.title}
-                  checked
-                  disabled
-                  onToggle={() => undefined}
-                />
-              ))}
-              {completedTemporary.map((item) => (
-                <TodoCheckRow
-                  key={`temporary-${item.todo.id}`}
-                  title={item.title}
-                  checked
-                  disabled
-                  onToggle={() => undefined}
-                />
-              ))}
-            </div>
-          </div>
+          <DayDetailGroup
+            name="completed"
+            title={`${t("heatmap.completedDaily")} / ${t("heatmap.completedTemporary")}`}
+            count={completedDaily.length + completedTemporary.length}
+            tone="bamboo"
+          >
+            {completedDaily.map((item) => (
+              <TodoCheckRow
+                key={`daily-${item.todo.id}`}
+                title={item.title}
+                checked
+                compact
+                fontSize={13}
+                disabled
+                onToggle={() => undefined}
+              />
+            ))}
+            {completedTemporary.map((item) => (
+              <TodoCheckRow
+                key={`temporary-${item.todo.id}`}
+                title={item.title}
+                checked
+                compact
+                fontSize={13}
+                disabled
+                onToggle={() => undefined}
+              />
+            ))}
+          </DayDetailGroup>
         )}
 
         {missedDaily.length + missedTemporary.length > 0 && (
-          <div>
-            <h3 className="mb-2 text-[11px] font-medium tracking-wide text-red-500">
-              {t("heatmap.missedDaily")} / {t("heatmap.missedTemporary")}
-            </h3>
-            <div className="space-y-2">
-              {missedDaily.map((item) => (
-                <TodoCheckRow
-                  key={`daily-${item.todo.id}`}
-                  title={item.title}
-                  checked={false}
-                  missed
-                  disabled
-                  onToggle={() => undefined}
-                />
-              ))}
-              {missedTemporary.map((item) => (
-                <TodoCheckRow
-                  key={`temporary-${item.todo.id}`}
-                  title={item.title}
-                  checked={false}
-                  missed
-                  disabled
-                  onToggle={() => undefined}
-                />
-              ))}
-            </div>
-          </div>
+          <DayDetailGroup
+            name="missed"
+            title={`${t("heatmap.missedDaily")} / ${t("heatmap.missedTemporary")}`}
+            count={missedDaily.length + missedTemporary.length}
+            tone="caution"
+          >
+            {missedDaily.map((item) => (
+              <TodoCheckRow
+                key={`daily-${item.todo.id}`}
+                title={item.title}
+                checked={false}
+                missed
+                compact
+                fontSize={13}
+                disabled
+                onToggle={() => undefined}
+              />
+            ))}
+            {missedTemporary.map((item) => (
+              <TodoCheckRow
+                key={`temporary-${item.todo.id}`}
+                title={item.title}
+                checked={false}
+                missed
+                compact
+                fontSize={13}
+                disabled
+                onToggle={() => undefined}
+              />
+            ))}
+          </DayDetailGroup>
         )}
 
         {incompleteDaily.length + incompleteTemporary.length > 0 && (
-          <div>
-            <h3 className="mb-2 text-[11px] font-medium tracking-wide text-ink-faint">
-              {t("heatmap.incompleteDaily")} / {t("heatmap.incompleteTemporary")}
-            </h3>
-            <div className="space-y-2">
-              {incompleteDaily.map((item) => (
-                <TodoCheckRow
-                  key={`daily-${item.todo.id}`}
-                  title={item.title}
-                  checked={false}
-                  disabled
-                  onToggle={() => undefined}
-                />
-              ))}
-              {incompleteTemporary.map((item) => (
-                <TodoCheckRow
-                  key={`temporary-${item.todo.id}`}
-                  title={item.title}
-                  checked={false}
-                  disabled
-                  onToggle={() => undefined}
-                  meta={
-                    item.rolledDays > 0 ? (
-                      <span>
-                        {t("todos.rolledDays", { count: item.rolledDays })} ·{" "}
-                        {t("todos.rolledFrom", { date: formatShortDate(item.todo.createdDate) })}
-                      </span>
-                    ) : undefined
-                  }
-                />
-              ))}
-            </div>
-          </div>
+          <DayDetailGroup
+            name="incomplete"
+            title={`${t("heatmap.incompleteDaily")} / ${t("heatmap.incompleteTemporary")}`}
+            count={incompleteDaily.length + incompleteTemporary.length}
+          >
+            {incompleteDaily.map((item) => (
+              <TodoCheckRow
+                key={`daily-${item.todo.id}`}
+                title={item.title}
+                checked={false}
+                compact
+                fontSize={13}
+                disabled
+                onToggle={() => undefined}
+              />
+            ))}
+            {incompleteTemporary.map((item) => (
+              <TodoCheckRow
+                key={`temporary-${item.todo.id}`}
+                title={item.title}
+                checked={false}
+                compact
+                fontSize={13}
+                disabled
+                onToggle={() => undefined}
+                meta={
+                  item.rolledDays > 0 ? (
+                    <span>
+                      {t("todos.rolledDays", { count: item.rolledDays })} ·{" "}
+                      {t("todos.rolledFrom", { date: formatShortDate(item.todo.createdDate) })}
+                    </span>
+                  ) : undefined
+                }
+              />
+            ))}
+          </DayDetailGroup>
         )}
 
         {cancelledTemporary.length > 0 && (
-          <div>
-            <h3 className="mb-2 text-[11px] font-medium tracking-wide text-red-400">
-              {t("heatmap.cancelledTemporary")}
-            </h3>
-            <div className="space-y-2">
-              {cancelledTemporary.map((item) => (
-                <TodoCheckRow
-                  key={`temporary-${item.todo.id}`}
-                  title={item.title}
-                  checked={false}
-                  disabled
-                  cancelled
-                  onToggle={() => undefined}
-                />
-              ))}
-            </div>
-          </div>
+          <DayDetailGroup
+            name="cancelled"
+            title={t("heatmap.cancelledTemporary")}
+            count={cancelledTemporary.length}
+          >
+            {cancelledTemporary.map((item) => (
+              <TodoCheckRow
+                key={`temporary-${item.todo.id}`}
+                title={item.title}
+                checked={false}
+                compact
+                fontSize={13}
+                disabled
+                cancelled
+                onToggle={() => undefined}
+              />
+            ))}
+          </DayDetailGroup>
         )}
 
-        <div>
+        <div className="border-t border-paper-deep/25 pt-3">
           <h3 className="mb-2 text-[11px] font-medium tracking-wide text-ink-faint">
             {t("journal.title")}
           </h3>
@@ -179,12 +222,12 @@ export function DayDetailPanel({
               <MarkdownPreview content={day.journal} fontSize={13} renderHtml={false} />
             </div>
           ) : (
-            <p className="text-[12px] text-ink-ghost">{t("journal.empty")}</p>
+            <p className="text-[11px] text-ink-faint">{t("journal.empty")}</p>
           )}
         </div>
 
         {!day?.daily.length && !day?.temporary.length && !day?.journal && !loading && (
-          <p className="py-8 text-center text-[12px] text-ink-ghost">{t("heatmap.empty")}</p>
+          <p className="py-6 text-center text-[11px] text-ink-faint">{t("heatmap.empty")}</p>
         )}
       </div>
 
@@ -193,7 +236,7 @@ export function DayDetailPanel({
           <button
             type="button"
             onClick={onOpenToday}
-            className="w-full rounded-lg bg-bamboo px-3 py-2 text-[11px] font-medium text-cloud hover:bg-bamboo-light"
+            className="w-full rounded-lg bg-bamboo px-3 py-2 text-[11px] font-medium text-cloud transition-colors hover:bg-bamboo-light"
           >
             {t("heatmap.openToday")}
           </button>

@@ -386,7 +386,7 @@ export function MainWindow({
   const [renameCategoryValue, setRenameCategoryValue] = useState("");
   const [dragOverCategory, setDragOverCategory] = useState<string | null>(null);
   const [settingsOverlay, setSettingsOverlay] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth < 1080 : true,
+    typeof window !== "undefined" ? window.matchMedia("(max-width: 1100px)").matches : true,
   );
   const [sidebarWidth, setSidebarWidth] = useState(280);
   const [isResizingSidebar, setIsResizingSidebar] = useState(false);
@@ -807,7 +807,7 @@ export function MainWindow({
   }, [refreshNotes]);
 
   useEffect(() => {
-    const onResize = () => setSettingsOverlay(window.innerWidth < 1080);
+    const onResize = () => setSettingsOverlay(window.matchMedia("(max-width: 1100px)").matches);
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -1221,6 +1221,11 @@ export function MainWindow({
   }, []);
 
   const handleCloseAbout = useCallback(() => {
+    setAboutOpen(false);
+  }, []);
+
+  const handleCloseSidePanel = useCallback(() => {
+    setSettingsOpen(false);
     setAboutOpen(false);
   }, []);
 
@@ -1972,7 +1977,7 @@ export function MainWindow({
           </div>
         </div>
 
-        <div className="relative z-10 flex h-12 shrink-0 items-center justify-between border-b border-paper-deep/25 bg-paper/35 px-5 backdrop-blur-[1px]">
+        <div className="relative z-10 flex h-10 shrink-0 items-center justify-between border-b border-paper-deep/25 bg-paper/35 px-5 backdrop-blur-[1px]">
           <SlidingButtonGroup
             options={mainTabOptions}
             value={mainTab}
@@ -2947,8 +2952,13 @@ export function MainWindow({
             <HeatmapView />
           </div>
         )}
-        {settingsConfig && settingsOpen && settingsOverlay && (
-          <div className="absolute inset-0 z-20" onClick={handleCloseSettings} />
+        {visibleSidePanel && settingsOverlay && (
+          <div
+            className="absolute inset-0 z-20"
+            onClick={handleCloseSidePanel}
+            data-side-panel-overlay="true"
+            aria-hidden="true"
+          />
         )}
         <div
           className={`absolute right-0 top-0 bottom-0 z-30 overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${

@@ -35,6 +35,12 @@ describe("HeatmapView", () => {
     expect(html.match(/aria-pressed=/g)).toHaveLength(366);
     expect(html).toContain("grid-template-columns:28px repeat(53, minmax(0, 1fr))");
     expect(html).toContain("heatmap-marker-missed");
+    expect(html).toContain("heatmap-marker-pending");
+    expect(html).toContain("heatmap-marker-cancelled");
+    expect(html).toContain("heatmap-marker-journal");
+    expect(html.match(/data-heatmap-month=/g)).toHaveLength(12);
+    expect(html).toContain('data-heatmap-month-bar="empty"');
+    expect(html).toContain("w-2.5");
     expect(html).toContain("年度统计");
     expect(html).toContain("未做成");
     expect(html).toContain("detail");

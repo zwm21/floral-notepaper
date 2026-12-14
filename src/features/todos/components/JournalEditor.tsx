@@ -231,20 +231,22 @@ export function JournalEditor({
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-4">
         {readOnly || mode === "preview" ? (
-          content.trim() ? (
-            <MarkdownPreview content={content} fontSize={13} renderHtml={false} />
-          ) : (
-            <p className="py-10 text-center text-[12px] text-ink-ghost">{t("journal.empty")}</p>
-          )
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {content.trim() ? (
+              <MarkdownPreview content={content} fontSize={13} renderHtml={false} />
+            ) : (
+              <p className="py-10 text-center text-[12px] text-ink-ghost">{t("journal.empty")}</p>
+            )}
+          </div>
         ) : (
           <textarea
             value={content}
             onChange={(event) => updateContent(event.target.value)}
             onBlur={() => void save()}
             placeholder={t("journal.placeholder")}
-            className="min-h-[220px] w-full resize-none bg-transparent text-[13px] leading-[1.9] text-ink-soft placeholder:text-ink-ghost/60"
+            className="min-h-0 w-full flex-1 resize-none overflow-y-auto bg-transparent text-[13px] leading-[1.9] text-ink-soft placeholder:text-ink-faint/80"
             style={{ tabSize: "var(--tab-indent-size, 2)" }}
             data-tab-indent="true"
           />

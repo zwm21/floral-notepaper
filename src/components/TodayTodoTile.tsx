@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { MouseEvent } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -52,7 +52,7 @@ export function TodayTodoTile() {
   const [surfaceFontSize, setSurfaceFontSize] = useState(14);
   const [quickTitle, setQuickTitle] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
-  const palette = useTilePalette(tileColor);
+  const palette = useTilePalette(tileColor, { readable: true });
   const shownRef = useRef(false);
 
   useEffect(() => {
@@ -229,18 +229,22 @@ export function TodayTodoTile() {
               onClick={() =>
                 void openMainToday().catch((error) => showToast(getErrorMessage(error)))
               }
-              className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-black/10"
+              className="flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-[var(--todo-row-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-bamboo"
               style={{ color: palette.contentColor }}
             >
               <svg
                 width="12"
                 height="12"
-                viewBox="0 0 24 24"
+                viewBox="0 0 16 16"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
               >
-                <path d="M5 12h14M12 5l7 7-7 7" />
+                <rect x="2.5" y="2.5" width="7" height="7" rx="1.5" />
+                <path d="M6 9.5H4.5A1.5 1.5 0 0 0 3 11v1.5A1.5 1.5 0 0 0 4.5 14H6M9.5 2.5H12A1.5 1.5 0 0 1 13.5 4v2.5M13.5 2.5 9 7" />
               </svg>
             </button>
             <button
@@ -249,18 +253,21 @@ export function TodayTodoTile() {
               aria-label={t("todos.unpinTile")}
               onMouseDown={(event) => event.stopPropagation()}
               onClick={() => void closeCurrentWindow()}
-              className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-black/10 hover:text-red-400"
+              className="flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-[var(--todo-row-hover)] hover:text-caution focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-caution"
               style={{ color: palette.contentColor }}
             >
               <svg
                 width="11"
                 height="11"
-                viewBox="0 0 24 24"
+                viewBox="0 0 16 16"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2.5"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
               >
-                <path d="M18 6L6 18M6 6l12 12" />
+                <path d="M4 4l8 8M12 4l-8 8" />
               </svg>
             </button>
           </div>
@@ -351,10 +358,21 @@ export function TodayTodoTile() {
                               setTemporaryTodoStatus(item.todo.id, "cancelled"),
                             )
                           }
-                          className="shrink-0 px-1 text-[14px] leading-none opacity-0 transition-opacity hover:text-red-400 group-hover:opacity-60"
+                          className="shrink-0 px-1 text-[14px] leading-none opacity-0 transition-opacity hover:text-caution group-hover:opacity-60 group-focus-within:opacity-60"
                           style={{ color: palette.contentColor }}
                         >
-                          ×
+                          <svg
+                            width="12"
+                            height="12"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M4 4l8 8M12 4l-8 8" />
+                          </svg>
                         </button>
                       ) : undefined
                     }
@@ -374,7 +392,9 @@ export function TodayTodoTile() {
           ) : null}
 
           {!dailyReorder.items.length && !temporaryReorder.items.length && (
-            <p className="py-3 text-center text-[11px] opacity-55">{t("todos.emptyTemporary")}</p>
+            <p className="py-3 text-center text-[11px]" style={{ color: palette.emptyColor }}>
+              {t("todos.emptyTemporary")}
+            </p>
           )}
         </div>
 
@@ -386,8 +406,14 @@ export function TodayTodoTile() {
               if (event.key === "Enter") void handleQuickAdd();
             }}
             placeholder={t("notepad.quickTodo.placeholder")}
-            className="w-full rounded-md bg-black/5 px-2 py-1 text-[11px] placeholder:opacity-45"
-            style={{ color: palette.contentColor, fontSize: `${surfaceFontSize}px` }}
+            className="todo-tile-input w-full rounded-md bg-[var(--todo-row-hover)] px-2 py-1 text-[11px]"
+            style={
+              {
+                color: palette.contentColor,
+                fontSize: `${surfaceFontSize}px`,
+                "--tile-empty-color": palette.emptyColor,
+              } as CSSProperties
+            }
           />
         </div>
       </div>

@@ -33,6 +33,76 @@ interface ConfirmState {
   action: "stop" | "delete";
 }
 
+type TodoActionIcon = "missed" | "restore" | "edit" | "stop" | "cancel" | "delete";
+
+function TodoActionButton({
+  label,
+  icon,
+  onClick,
+  danger = false,
+  disabled = false,
+}: {
+  label: string;
+  icon: TodoActionIcon;
+  onClick: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+      className={`flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-bamboo disabled:cursor-default disabled:opacity-40 ${
+        danger
+          ? "text-ink-faint hover:bg-caution-bg hover:text-caution"
+          : "text-ink-faint hover:bg-bamboo-mist/60 hover:text-bamboo"
+      }`}
+    >
+      <svg
+        viewBox="0 0 16 16"
+        width="14"
+        height="14"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {icon === "missed" && <path d="M4 4l8 8M12 4l-8 8" />}
+        {icon === "restore" && (
+          <>
+            <path d="M3.2 6.2A5.2 5.2 0 1 1 3 10" />
+            <path d="M3 2.8v3.6h3.6" />
+          </>
+        )}
+        {icon === "edit" && (
+          <>
+            <path d="M10.8 2.8l2.4 2.4-7.8 7.8-3 .6.6-3 7.8-7.8Z" />
+            <path d="M9.4 4.2l2.4 2.4" />
+          </>
+        )}
+        {icon === "stop" && <rect x="3.5" y="3.5" width="9" height="9" rx="1.5" />}
+        {icon === "cancel" && (
+          <>
+            <circle cx="8" cy="8" r="5.2" />
+            <path d="M5.5 8h5" />
+          </>
+        )}
+        {icon === "delete" && (
+          <>
+            <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" />
+            <path d="M7 7v3.5M9 7v3.5" />
+          </>
+        )}
+      </svg>
+    </button>
+  );
+}
+
 export function TodayView({ date }: TodayViewProps) {
   const { t, i18n } = useTranslation();
   const { day, loading, error, refresh } = useTodayTodos(date);
@@ -130,44 +200,15 @@ export function TodayView({ date }: TodayViewProps) {
 
   return (
     <div
-      className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_320px] gap-4 overflow-y-auto p-5 max-[1100px]:grid-cols-1"
+      className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_336px] grid-rows-[minmax(0,1fr)] gap-4 overflow-hidden p-4 max-[1100px]:grid-cols-1 max-[1100px]:grid-rows-[max-content_max-content] max-[1100px]:overflow-y-auto"
       data-todo-scroll
     >
-      <section className="flex min-w-0 flex-col gap-4">
-        <header className="rounded-xl border border-paper-deep/40 bg-paper/55 px-5 py-4 backdrop-blur-[1px]">
-          <div>
-            <p className="text-[11px] tracking-wide text-bamboo">
-              {formatDisplayDate(date, i18n.language)}
-            </p>
-            <h1 className="mt-1 font-display text-[24px] font-semibold tracking-wide text-ink">
-              {t("todos.title")}
-            </h1>
-            <p className="mt-1 text-[12px] text-ink-ghost">{t("todos.subtitle")}</p>
-          </div>
-          <div className="mt-4 flex items-center gap-3">
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-paper-deep/50">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-bamboo to-bamboo-light transition-[width] duration-300"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-            <span className="shrink-0 font-mono text-[12px] tabular-nums text-bamboo">
-              {t("todos.completed", {
-                completed: day?.completedCount ?? 0,
-                total: day?.totalCount ?? 0,
-              })}
-            </span>
-          </div>
-        </header>
-
-        {error && (
-          <div className="rounded-lg border border-red-400/30 bg-danger-bg px-4 py-2 text-[12px] text-red-500">
-            {error}
-          </div>
-        )}
-
-        <div className="rounded-xl border border-paper-deep/40 bg-paper/55 p-4 backdrop-blur-[1px]">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <section
+        className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto max-[1100px]:overflow-visible"
+        data-todo-scroll
+      >
+        <div className="shrink-0 rounded-xl border border-paper-deep/40 bg-paper/55 p-3 backdrop-blur-[1px]">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <input
               value={newTitle}
               onChange={(event) => setNewTitle(event.target.value)}
@@ -175,7 +216,7 @@ export function TodayView({ date }: TodayViewProps) {
                 if (event.key === "Enter") void handleAdd();
               }}
               placeholder={t("todos.titlePlaceholder")}
-              className="h-9 min-w-0 flex-1 rounded-lg border border-paper-deep/40 bg-cloud/70 px-3 text-[12px] text-ink placeholder:text-ink-ghost/60 focus:border-bamboo/40"
+              className="h-9 min-w-0 flex-1 rounded-lg border border-paper-deep/40 bg-cloud/70 px-3 text-[12px] text-ink placeholder:text-ink-faint/80 focus:border-bamboo/40"
             />
             <SlidingButtonGroup
               options={[
@@ -184,27 +225,33 @@ export function TodayView({ date }: TodayViewProps) {
               ]}
               value={newKind}
               onChange={setNewKind}
-              className="w-[180px] shrink-0"
+              className="w-[160px] shrink-0"
             />
             <button
               type="button"
               onClick={() => void handleAdd()}
               disabled={!newTitle.trim() || busyId === "new"}
-              className="h-9 shrink-0 rounded-lg bg-bamboo px-4 text-[12px] font-medium text-cloud transition-colors hover:bg-bamboo-light disabled:cursor-default disabled:opacity-40"
+              className="h-9 shrink-0 rounded-lg bg-bamboo px-4 text-[12px] font-medium text-cloud transition-colors hover:bg-bamboo-light disabled:cursor-default disabled:bg-bamboo/20 disabled:text-ink-faint"
             >
               {t("todos.add")}
             </button>
           </div>
         </div>
 
-        <section className="rounded-xl border border-paper-deep/40 bg-paper/45 p-4 backdrop-blur-[1px]">
-          <div className="mb-3">
-            <h2 className="font-display text-[16px] font-medium text-ink">
+        {error && (
+          <div className="shrink-0 rounded-lg border border-caution-border bg-caution-bg px-3 py-2 text-[11px] text-caution">
+            {error}
+          </div>
+        )}
+
+        <section className="shrink-0 rounded-xl border border-paper-deep/40 bg-paper/45 p-3 backdrop-blur-[1px]">
+          <div className="mb-2">
+            <h2 className="font-display text-[15px] font-medium text-ink">
               {t("todos.dailyTitle")}
             </h2>
-            <p className="mt-0.5 text-[11px] text-ink-ghost">{t("todos.dailyDescription")}</p>
+            <p className="mt-0.5 text-[10px] text-ink-faint">{t("todos.dailyDescription")}</p>
           </div>
-          <div className="flex flex-col gap-2" data-todo-list="daily">
+          <div className="flex flex-col gap-1.5" data-todo-list="daily">
             {dailyReorder.items.length ? (
               dailyReorder.items.map(({ item }) => {
                 const isEditing = editing?.kind === "daily" && editing.id === item.todo.id;
@@ -219,7 +266,6 @@ export function TodayView({ date }: TodayViewProps) {
                       checked={item.completed}
                       missed={item.missed}
                       disabled={busyId === item.todo.id}
-                      meta={item.missed ? <span>{t("todos.missedToday")}</span> : undefined}
                       dragProps={dailyReorder.getDragProps(item.todo.id)}
                       dropIndicator={dailyReorder.getDropIndicator(item.todo.id)}
                       onToggle={() => {
@@ -251,51 +297,50 @@ export function TodayView({ date }: TodayViewProps) {
                             <button
                               type="button"
                               onClick={() => setEditing(null)}
-                              className="cursor-pointer text-[11px] text-ink-ghost hover:text-ink-soft"
+                              className="cursor-pointer text-[11px] text-ink-faint hover:text-ink-soft"
                             >
                               {t("common.cancel")}
                             </button>
                           </>
                         ) : (
-                          <>
-                            <button
-                              type="button"
+                          <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                            <TodoActionButton
+                              label={item.missed ? t("todos.restoreMissed") : t("todos.markMissed")}
+                              icon={item.missed ? "restore" : "missed"}
+                              danger={!item.missed}
+                              disabled={busyId === item.todo.id}
                               onClick={() =>
                                 void run(item.todo.id, () =>
                                   setDailyTodoMissed(item.todo.id, date, !item.missed),
                                 )
                               }
-                              className="cursor-pointer px-1 text-[11px] text-red-500 hover:text-red-600"
-                            >
-                              {item.missed ? t("todos.restoreMissed") : t("todos.markMissed")}
-                            </button>
-                            <button
-                              type="button"
+                            />
+                            <TodoActionButton
+                              label={t("todos.edit")}
+                              icon="edit"
+                              disabled={busyId === item.todo.id}
                               onClick={() => startEdit("daily", item.todo.id, item.title)}
-                              className="cursor-pointer px-1 text-[11px] text-ink-ghost hover:text-bamboo"
-                            >
-                              {t("todos.edit")}
-                            </button>
-                            <button
-                              type="button"
+                            />
+                            <TodoActionButton
+                              label={t("todos.stopDaily")}
+                              icon="stop"
+                              danger
+                              disabled={busyId === item.todo.id}
                               onClick={() =>
                                 setConfirm({ kind: "daily", id: item.todo.id, action: "stop" })
                               }
-                              className="cursor-pointer px-1 text-[11px] text-ink-ghost hover:text-red-500"
-                            >
-                              {t("todos.stopDaily")}
-                            </button>
-                          </>
+                            />
+                          </div>
                         )
                       }
                     />
                     {isConfirm && (
-                      <div className="mt-1 flex flex-wrap items-center gap-2 rounded-lg bg-danger-bg/70 px-3 py-2 text-[11px] text-red-500">
+                      <div className="mt-1 flex flex-wrap items-center gap-2 rounded-lg border border-caution-border bg-caution-bg px-3 py-2 text-[11px] text-caution">
                         <span className="flex-1">{t("todos.confirmStopDaily")}</span>
                         <button
                           type="button"
                           onClick={() => void run(item.todo.id, () => stopDailyTodo(item.todo.id))}
-                          className="cursor-pointer font-medium hover:text-red-600"
+                          className="cursor-pointer font-medium hover:text-caution/80"
                         >
                           {t("todos.confirm")}
                         </button>
@@ -311,20 +356,20 @@ export function TodayView({ date }: TodayViewProps) {
                   </div>
                 );
               })
-            ) : (
-              <p className="py-5 text-center text-[12px] text-ink-ghost">{t("todos.emptyDaily")}</p>
-            )}
+            ) : !loading ? (
+              <p className="py-3 text-center text-[11px] text-ink-faint">{t("todos.emptyDaily")}</p>
+            ) : null}
           </div>
         </section>
 
-        <section className="rounded-xl border border-paper-deep/40 bg-paper/45 p-4 backdrop-blur-[1px]">
-          <div className="mb-3">
-            <h2 className="font-display text-[16px] font-medium text-ink">
+        <section className="shrink-0 rounded-xl border border-paper-deep/40 bg-paper/45 p-3 backdrop-blur-[1px]">
+          <div className="mb-2">
+            <h2 className="font-display text-[15px] font-medium text-ink">
               {t("todos.temporaryTitle")}
             </h2>
-            <p className="mt-0.5 text-[11px] text-ink-ghost">{t("todos.temporaryDescription")}</p>
+            <p className="mt-0.5 text-[10px] text-ink-faint">{t("todos.temporaryDescription")}</p>
           </div>
-          <div className="flex flex-col gap-2" data-todo-list="temporary">
+          <div className="flex flex-col gap-1.5" data-todo-list="temporary">
             {temporaryReorder.items.length ? (
               temporaryReorder.items.map(({ item }) => {
                 const isEditing = editing?.kind === "temporary" && editing.id === item.todo.id;
@@ -346,19 +391,14 @@ export function TodayView({ date }: TodayViewProps) {
                       dragProps={temporaryReorder.getDragProps(item.todo.id)}
                       dropIndicator={temporaryReorder.getDropIndicator(item.todo.id)}
                       meta={
-                        <>
-                          {item.rolledDays > 0 && (
-                            <span className="rounded bg-paper-warm px-1.5 py-0.5 text-bamboo">
-                              {t("todos.rolledDays", { count: item.rolledDays })} ·{" "}
-                              {t("todos.rolledFrom", {
-                                date: formatShortDate(item.todo.createdDate),
-                              })}
-                            </span>
-                          )}
-                          {item.status === "completed" && <span>{t("todos.completedToday")}</span>}
-                          {item.status === "missed" && <span>{t("todos.missedToday")}</span>}
-                          {item.status === "cancelled" && <span>{t("todos.cancelledToday")}</span>}
-                        </>
+                        item.rolledDays > 0 ? (
+                          <span className="text-[10px] text-ink-faint">
+                            {t("todos.rolledDays", { count: item.rolledDays })} ·{" "}
+                            {t("todos.rolledFrom", {
+                              date: formatShortDate(item.todo.createdDate),
+                            })}
+                          </span>
+                        ) : undefined
                       }
                       onToggle={() => {
                         if (temporaryReorder.shouldSuppressClick()) return;
@@ -392,15 +432,22 @@ export function TodayView({ date }: TodayViewProps) {
                             <button
                               type="button"
                               onClick={() => setEditing(null)}
-                              className="cursor-pointer text-[11px] text-ink-ghost hover:text-ink-soft"
+                              className="cursor-pointer text-[11px] text-ink-faint hover:text-ink-soft"
                             >
                               {t("common.cancel")}
                             </button>
                           </>
                         ) : (
-                          <>
-                            <button
-                              type="button"
+                          <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                            <TodoActionButton
+                              label={
+                                item.status === "missed"
+                                  ? t("todos.restoreMissed")
+                                  : t("todos.markMissed")
+                              }
+                              icon={item.status === "missed" ? "restore" : "missed"}
+                              danger={item.status !== "missed"}
+                              disabled={busyId === item.todo.id || item.status === "cancelled"}
                               onClick={() =>
                                 void run(item.todo.id, () =>
                                   setTemporaryTodoStatus(
@@ -409,47 +456,43 @@ export function TodayView({ date }: TodayViewProps) {
                                   ),
                                 )
                               }
-                              className="cursor-pointer px-1 text-[11px] text-red-500 hover:text-red-600"
-                            >
-                              {item.status === "missed"
-                                ? t("todos.restoreMissed")
-                                : t("todos.markMissed")}
-                            </button>
-                            <button
-                              type="button"
+                            />
+                            <TodoActionButton
+                              label={t("todos.edit")}
+                              icon="edit"
+                              disabled={busyId === item.todo.id || item.status === "cancelled"}
                               onClick={() => startEdit("temporary", item.todo.id, item.title)}
-                              className="cursor-pointer px-1 text-[11px] text-ink-ghost hover:text-bamboo"
-                            >
-                              {t("todos.edit")}
-                            </button>
+                            />
                             {item.status === "cancelled" ? (
-                              <button
-                                type="button"
+                              <TodoActionButton
+                                label={t("todos.restoreTemporary")}
+                                icon="restore"
+                                disabled={busyId === item.todo.id}
                                 onClick={() =>
                                   void run(item.todo.id, () =>
                                     setTemporaryTodoStatus(item.todo.id, "pending"),
                                   )
                                 }
-                                className="cursor-pointer px-1 text-[11px] text-bamboo hover:text-bamboo-light"
-                              >
-                                {t("todos.restoreTemporary")}
-                              </button>
+                              />
                             ) : (
-                              <button
-                                type="button"
+                              <TodoActionButton
+                                label={t("todos.cancelTemporary")}
+                                icon="cancel"
+                                danger
+                                disabled={busyId === item.todo.id}
                                 onClick={() =>
                                   void run(item.todo.id, () =>
                                     setTemporaryTodoStatus(item.todo.id, "cancelled"),
                                   )
                                 }
-                                className="cursor-pointer px-1 text-[11px] text-ink-ghost hover:text-red-500"
-                              >
-                                {t("todos.cancelTemporary")}
-                              </button>
+                              />
                             )}
                             {canDelete && (
-                              <button
-                                type="button"
+                              <TodoActionButton
+                                label={t("todos.delete")}
+                                icon="delete"
+                                danger
+                                disabled={busyId === item.todo.id}
                                 onClick={() =>
                                   setConfirm({
                                     kind: "temporary",
@@ -457,24 +500,21 @@ export function TodayView({ date }: TodayViewProps) {
                                     action: "delete",
                                   })
                                 }
-                                className="cursor-pointer px-1 text-[11px] text-ink-ghost hover:text-red-500"
-                              >
-                                {t("todos.delete")}
-                              </button>
+                              />
                             )}
-                          </>
+                          </div>
                         )
                       }
                     />
                     {isConfirm && (
-                      <div className="mt-1 flex flex-wrap items-center gap-2 rounded-lg bg-danger-bg/70 px-3 py-2 text-[11px] text-red-500">
+                      <div className="mt-1 flex flex-wrap items-center gap-2 rounded-lg border border-caution-border bg-caution-bg px-3 py-2 text-[11px] text-caution">
                         <span className="flex-1">{t("todos.confirmDeleteTemporary")}</span>
                         <button
                           type="button"
                           onClick={() =>
                             void run(item.todo.id, () => deleteTemporaryTodo(item.todo.id))
                           }
-                          className="cursor-pointer font-medium hover:text-red-600"
+                          className="cursor-pointer font-medium hover:text-caution/80"
                         >
                           {t("todos.confirm")}
                         </button>
@@ -490,24 +530,48 @@ export function TodayView({ date }: TodayViewProps) {
                   </div>
                 );
               })
-            ) : (
-              <p className="py-5 text-center text-[12px] text-ink-ghost">
+            ) : !loading ? (
+              <p className="py-3 text-center text-[11px] text-ink-faint">
                 {t("todos.emptyTemporary")}
               </p>
-            )}
+            ) : null}
           </div>
         </section>
         {loading && !day && (
-          <p className="text-center text-[12px] text-ink-ghost">{t("common.loading")}</p>
+          <p className="text-center text-[11px] text-ink-faint">{t("common.loading")}</p>
         )}
       </section>
 
-      <aside className="min-h-[360px]">
-        <JournalEditor
-          date={date}
-          initialContent={day?.journal ?? ""}
-          onSaved={() => void refresh()}
-        />
+      <aside className="flex min-h-0 flex-col gap-3 max-[1100px]:min-h-[460px]">
+        <header className="shrink-0 rounded-xl border border-paper-deep/40 bg-paper/55 p-4 backdrop-blur-[1px]">
+          <p className="text-[10px] tracking-wide text-bamboo">
+            {formatDisplayDate(date, i18n.language)}
+          </p>
+          <h1 className="mt-1 font-display text-[18px] font-semibold tracking-wide text-ink">
+            {t("todos.title")}
+          </h1>
+          <div className="mt-3 flex items-center gap-2.5">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-paper-deep/50">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-bamboo to-bamboo-light transition-[width] duration-300"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+            <span className="shrink-0 font-mono text-[11px] tabular-nums text-bamboo">
+              {t("todos.completed", {
+                completed: day?.completedCount ?? 0,
+                total: day?.totalCount ?? 0,
+              })}
+            </span>
+          </div>
+        </header>
+        <div className="min-h-0 flex-1">
+          <JournalEditor
+            date={date}
+            initialContent={day?.journal ?? ""}
+            onSaved={() => void refresh()}
+          />
+        </div>
       </aside>
     </div>
   );

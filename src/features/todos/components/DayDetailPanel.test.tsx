@@ -52,6 +52,17 @@ const day: DayView = {
       status: "missed",
       rolledDays: 1,
     },
+    {
+      todo: {
+        id: "t3",
+        title: "Cancelled temporary",
+        createdDate: "2024-02-27",
+        titleHistory: [],
+      },
+      title: "Cancelled temporary",
+      status: "cancelled",
+      rolledDays: 2,
+    },
   ],
   journal: "",
   completedCount: 1,
@@ -89,7 +100,11 @@ describe("DayDetailPanel", () => {
     expect(html).toContain("临时未做成");
     expect(html).toContain("Missed daily");
     expect(html).toContain("Missed temporary");
-    expect(html).toContain("✕");
+    expect(html).toContain('data-todo-marker="missed"');
+    expect(html).toContain('data-day-detail-group="missed"');
+    expect(html).toContain('data-day-detail-count="2"');
+    expect(html).toContain("gap-2 rounded-md px-1.5 py-0.5");
+    expect(html).not.toMatch(/[☑✕×]/);
   });
 
   it("does not offer a jump back to today for the current date", () => {

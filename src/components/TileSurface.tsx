@@ -33,19 +33,41 @@ export interface TilePalette {
   emptyColor: string;
 }
 
-export function useTilePalette(color: string): TilePalette {
+export interface TilePaletteOptions {
+  readable?: boolean;
+}
+
+export function useTilePalette(color: string, options: TilePaletteOptions = {}): TilePalette {
   const tileColor = normalizeTileColor(color);
+  const readable = options.readable ?? false;
   return useMemo(() => {
     const isLightBg = chroma(tileColor).luminance() > 0.18;
     const mixTarget = isLightBg ? "#1a1a18" : "#ffffff";
+    const borderColor = chroma.mix(tileColor, mixTarget, 0.18).alpha(0.55).css();
+    const cornerColor = chroma.mix(tileColor, mixTarget, 0.3).alpha(0.26).css();
+    if (!readable) {
+      return {
+        borderColor,
+        cornerColor,
+        titleColor: chroma.mix(tileColor, mixTarget, 0.4).alpha(0.5).css(),
+        contentColor: chroma.mix(tileColor, mixTarget, 0.65).alpha(0.85).css(),
+        emptyColor: chroma.mix(tileColor, mixTarget, 0.25).alpha(0.4).css(),
+      };
+    }
+
+    const darkContrast = chroma.contrast(tileColor, "#1a1a18");
+    const lightContrast = chroma.contrast(tileColor, "#fffdf8");
+    const readableTarget = darkContrast >= lightContrast ? "#1a1a18" : "#fffdf8";
+    const readableMix = (ratio: number, alpha: number) =>
+      chroma.mix(tileColor, readableTarget, ratio).alpha(alpha).css();
     return {
-      borderColor: chroma.mix(tileColor, mixTarget, 0.18).alpha(0.55).css(),
-      cornerColor: chroma.mix(tileColor, mixTarget, 0.3).alpha(0.26).css(),
-      titleColor: chroma.mix(tileColor, mixTarget, 0.4).alpha(0.5).css(),
-      contentColor: chroma.mix(tileColor, mixTarget, 0.65).alpha(0.85).css(),
-      emptyColor: chroma.mix(tileColor, mixTarget, 0.25).alpha(0.4).css(),
+      borderColor,
+      cornerColor,
+      titleColor: readableMix(0.82, 0.96),
+      contentColor: readableMix(0.9, 0.98),
+      emptyColor: readableMix(0.8, 0.94),
     };
-  }, [tileColor]);
+  }, [tileColor, readable]);
 }
 
 export function CornerMarks({ color }: { color: string }) {

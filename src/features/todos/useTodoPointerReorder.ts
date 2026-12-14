@@ -23,6 +23,18 @@ interface DropIndicator {
   placement: "before" | "after";
 }
 
+function findScrollableTodoContainer(element: HTMLElement): HTMLElement | null {
+  let current = element.parentElement;
+  while (current) {
+    if (current.matches("[data-todo-scroll]")) {
+      const overflowY = window.getComputedStyle(current).overflowY;
+      if (overflowY === "auto" || overflowY === "scroll") return current;
+    }
+    current = current.parentElement;
+  }
+  return null;
+}
+
 interface UseTodoPointerReorderOptions<T extends TodoSortItem> {
   items: T[];
   disabled?: boolean;
@@ -124,7 +136,7 @@ export function useTodoPointerReorder<T extends TodoSortItem>({
       event.preventDefault();
     }
 
-    const scroller = event.currentTarget.closest<HTMLElement>("[data-todo-scroll]");
+    const scroller = findScrollableTodoContainer(event.currentTarget);
     if (scroller) {
       const rect = scroller.getBoundingClientRect();
       if (event.clientY < rect.top + 24) scroller.scrollBy({ top: -10 });

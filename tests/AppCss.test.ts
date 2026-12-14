@@ -13,5 +13,15 @@ describe("app font stacks", () => {
 
     expect(css).toMatch(/\.heatmap-marker-missed\s*\{[^}]*height:\s*1px;/);
     expect(css).toMatch(/\.heatmap-marker-inline\s*\{[^}]*position:\s*static;/);
+    expect(css).toMatch(/--heatmap-4:\s*#b7dda6;/);
+    expect(css).toMatch(/--heatmap-4:\s*#7fc98b;/);
+    expect(css).toMatch(/--color-caution:\s*#b34d3d;/);
+    expect(css).toMatch(/--color-caution:\s*#e87462;/);
+    expect(css).toMatch(
+      /\.heatmap-marker-pending\s*\{[^}]*background:\s*var\(--color-ink\);[^}]*box-shadow:[^;]*var\(--color-cloud\);/,
+    );
+    expect(css).toMatch(
+      /\.todo-tile-input::placeholder\s*\{[^}]*color:\s*var\(--tile-empty-color\);/,
+    );
   });
 });

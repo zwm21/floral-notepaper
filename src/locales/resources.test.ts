@@ -40,4 +40,24 @@ describe("locale resources", () => {
       }
     }
   });
+
+  it("keeps visual todo action and heatmap labels available", () => {
+    const requiredKeys = [
+      "todos.markMissed",
+      "todos.restoreMissed",
+      "todos.edit",
+      "todos.stopDaily",
+      "todos.cancelTemporary",
+      "todos.restoreTemporary",
+      "todos.delete",
+      "heatmap.monthlyCompletion",
+      "heatmap.markerPending",
+      "heatmap.markerMissed",
+      "heatmap.markerCancelled",
+      "heatmap.markerJournal",
+    ];
+    for (const key of requiredKeys) {
+      expect(sourceKeySet.has(key)).toBe(true);
+    }
+  });
 });

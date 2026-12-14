@@ -20,6 +20,113 @@ interface TodoCheckRowProps {
   onToggle: () => void;
 }
 
+function TodoStatusMarker({ status }: { status: TodoRowStatus }) {
+  const markerClass =
+    "h-[1.05em] w-[1.05em] transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-bamboo";
+
+  if (status === "completed") {
+    return (
+      <svg
+        viewBox="0 0 16 16"
+        className={`${markerClass} text-bamboo`}
+        data-todo-marker="completed"
+        aria-hidden="true"
+      >
+        <rect x="1" y="1" width="14" height="14" rx="5" fill="currentColor" />
+        <path
+          d="M4.8 8.2 7.2 10.6 11.4 5.8"
+          fill="none"
+          stroke="white"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+
+  if (status === "missed") {
+    return (
+      <svg
+        viewBox="0 0 16 16"
+        className={`${markerClass} text-caution`}
+        data-todo-marker="missed"
+        aria-hidden="true"
+      >
+        <rect
+          x="1.25"
+          y="1.25"
+          width="13.5"
+          height="13.5"
+          rx="4.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.2"
+          opacity="0.55"
+        />
+        <path
+          d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+
+  if (status === "cancelled") {
+    return (
+      <svg
+        viewBox="0 0 16 16"
+        className={`${markerClass} text-ink-faint`}
+        data-todo-marker="cancelled"
+        aria-hidden="true"
+      >
+        <rect
+          x="1.25"
+          y="1.25"
+          width="13.5"
+          height="13.5"
+          rx="4.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.2"
+          opacity="0.55"
+        />
+        <path
+          d="M5 8h6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className={`${markerClass} text-ink-faint/80 group-hover:text-bamboo`}
+      data-todo-marker="pending"
+      aria-hidden="true"
+    >
+      <rect
+        x="1.25"
+        y="1.25"
+        width="13.5"
+        height="13.5"
+        rx="4.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.3"
+      />
+    </svg>
+  );
+}
+
 export function TodoCheckRow({
   title,
   checked,
@@ -46,6 +153,37 @@ export function TodoCheckRow({
         : "pending";
   const resolvedFontSize = fontSize ?? (compact ? 14 : 13);
   const rowDisabled = disabled || cancelled;
+  const densityClass = compact
+    ? "gap-2 rounded-md px-1.5 py-0.5"
+    : "gap-3 rounded-lg border px-3 py-2";
+  const stateClass = cancelled
+    ? compact
+      ? "bg-transparent opacity-60"
+      : "border-paper-deep/25 bg-paper-warm/20 opacity-70"
+    : missed
+      ? compact
+        ? "bg-caution-bg/60 hover:bg-caution-bg"
+        : "border-caution-border bg-caution-bg"
+      : checked
+        ? compact
+          ? "bg-transparent"
+          : "border-bamboo/20 bg-bamboo-mist/25"
+        : compact
+          ? "bg-transparent hover:bg-[var(--todo-row-hover)]"
+          : "border-paper-deep/35 bg-paper/35 hover:border-bamboo/25";
+  const titleClass = cancelled
+    ? "text-ink-faint line-through"
+    : missed
+      ? compact
+        ? "text-inherit opacity-55"
+        : "text-caution/75"
+      : checked
+        ? compact
+          ? "text-inherit line-through opacity-50"
+          : "text-ink-faint line-through"
+        : compact
+          ? "font-medium text-inherit"
+          : "text-ink";
 
   return (
     <div
@@ -62,20 +200,12 @@ export function TodoCheckRow({
         if (target.closest("button,input,textarea,select,a,[data-no-row-toggle]")) return;
         onToggle();
       }}
-      className={`group relative flex items-start transition-colors ${
-        compact ? "gap-2 rounded-md px-1.5 py-0.5" : "gap-3 rounded-lg border px-3 py-2.5"
-      } ${
-        cancelled
-          ? "border-paper-deep/25 bg-paper-warm/30 opacity-70"
-          : missed
-            ? "border-red-400/25 bg-red-50/45"
-            : checked
-              ? "border-bamboo/20 bg-bamboo-mist/35"
-              : "border-paper-deep/35 bg-cloud/45 hover:border-bamboo/25"
-      } ${rowDisabled ? "cursor-default" : "cursor-pointer"}`}
+      className={`group relative flex items-start transition-colors ${densityClass} ${stateClass} ${
+        rowDisabled ? "cursor-default" : "cursor-pointer"
+      }`}
     >
       <span
-        className="flex h-[1.35em] shrink-0 items-center justify-center"
+        className="flex h-[1.35em] w-[1.35em] shrink-0 items-center justify-center"
         style={{ fontSize: `${resolvedFontSize}px` }}
       >
         <input
@@ -86,46 +216,19 @@ export function TodoCheckRow({
           aria-label={title}
           className="peer sr-only"
         />
-        <span
-          aria-hidden="true"
-          className={`flex h-[1.05em] w-[1.05em] items-center justify-center rounded-[0.22em] border text-[0.78em] font-semibold leading-none transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-bamboo ${
-            status === "completed"
-              ? "border-bamboo bg-bamboo text-white"
-              : status === "missed"
-                ? "border-red-400 bg-red-50 text-red-500"
-                : status === "cancelled"
-                  ? "border-ink-faint/40 bg-paper-warm text-ink-faint"
-                  : "border-ink-faint/50 bg-transparent text-transparent"
-          }`}
-        >
-          {status === "completed"
-            ? "☑"
-            : status === "missed"
-              ? "✕"
-              : status === "cancelled"
-                ? "×"
-                : ""}
-        </span>
+        <TodoStatusMarker status={status} />
       </span>
       <div className="min-w-0 flex-1">
         <div
-          className={`break-words leading-[1.35] ${
-            cancelled
-              ? "text-ink-faint line-through"
-              : missed
-                ? "text-red-500"
-                : checked
-                  ? "text-ink-faint line-through"
-                  : "text-ink-soft"
-          }`}
+          className={`break-words leading-[1.35] ${titleClass}`}
           style={{ fontSize: `${resolvedFontSize}px` }}
         >
           {title}
         </div>
         {meta && (
           <div
-            className={`flex flex-wrap items-center gap-2 text-[10px] text-ink-ghost ${
-              compact ? "mt-0.5" : "mt-1"
+            className={`flex flex-wrap items-center gap-2 text-[10px] text-ink-faint ${
+              compact ? "mt-0.5 opacity-75" : "mt-1"
             }`}
           >
             {meta}
