@@ -19,6 +19,8 @@ pub struct TodoFile {
     pub daily: Vec<DailyTodo>,
     #[serde(default)]
     pub daily_completions: Vec<DailyCompletion>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub daily_misses: Vec<DailyMiss>,
     #[serde(default)]
     pub temporary: Vec<TemporaryTodo>,
     #[serde(default)]
@@ -31,10 +33,18 @@ impl Default for TodoFile {
             schema_version: TODO_SCHEMA_VERSION,
             daily: Vec::new(),
             daily_completions: Vec::new(),
+            daily_misses: Vec::new(),
             temporary: Vec::new(),
             journals: BTreeMap::new(),
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum TodoKind {
+    Daily,
+    Temporary,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -64,12 +74,21 @@ pub struct DailyCompletion {
     pub title_snapshot: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DailyMiss {
+    pub todo_id: String,
+    pub date: NaiveDate,
+    pub title_snapshot: String,
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum TemporaryStatus {
     Pending,
     Completed,
     Cancelled,
+    Missed,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -82,6 +101,8 @@ pub struct TemporaryTodo {
     pub completed_date: Option<NaiveDate>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cancelled_date: Option<NaiveDate>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub missed_dates: Vec<NaiveDate>,
     #[serde(default)]
     pub title_history: Vec<TitleRevision>,
 }
@@ -98,6 +119,7 @@ pub struct DailyDayItem {
     pub todo: DailyTodo,
     pub title: String,
     pub completed: bool,
+    pub missed: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -128,6 +150,8 @@ pub struct HeatmapDay {
     pub completed_temporary: usize,
     pub incomplete_daily: usize,
     pub incomplete_temporary: usize,
+    pub missed_daily: usize,
+    pub missed_temporary: usize,
     pub cancelled_temporary: usize,
     pub has_journal: bool,
     pub completed_count: usize,
@@ -205,6 +229,8 @@ pub fn temporary_status_on(todo: &TemporaryTodo, date: NaiveDate) -> Option<Temp
         Some(TemporaryStatus::Completed)
     } else if todo.cancelled_date == Some(date) {
         Some(TemporaryStatus::Cancelled)
+    } else if todo.missed_dates.contains(&date) {
+        Some(TemporaryStatus::Missed)
     } else {
         Some(TemporaryStatus::Pending)
     }
@@ -230,10 +256,16 @@ pub fn day_view(file: &TodoFile, date: NaiveDate) -> DayView {
                 .daily_completions
                 .iter()
                 .any(|completion| completion.todo_id == todo.id && completion.date == date);
+            let missed = !completed
+                && file
+                    .daily_misses
+                    .iter()
+                    .any(|miss| miss.todo_id == todo.id && miss.date == date);
             DailyDayItem {
                 todo: todo.clone(),
                 title: title_on_date(&todo.title, &todo.title_history, date).to_string(),
                 completed,
+                missed,
             }
         })
         .collect::<Vec<_>>();
@@ -276,6 +308,7 @@ pub fn day_view(file: &TodoFile, date: NaiveDate) -> DayView {
 pub fn heatmap_day(file: &TodoFile, date: NaiveDate) -> HeatmapDay {
     let mut completed_daily = 0;
     let mut incomplete_daily = 0;
+    let mut missed_daily = 0;
     for todo in &file.daily {
         if !daily_is_active(todo, date) {
             continue;
@@ -286,6 +319,12 @@ pub fn heatmap_day(file: &TodoFile, date: NaiveDate) -> HeatmapDay {
             .any(|completion| completion.todo_id == todo.id && completion.date == date)
         {
             completed_daily += 1;
+        } else if file
+            .daily_misses
+            .iter()
+            .any(|miss| miss.todo_id == todo.id && miss.date == date)
+        {
+            missed_daily += 1;
         } else {
             incomplete_daily += 1;
         }
@@ -293,11 +332,13 @@ pub fn heatmap_day(file: &TodoFile, date: NaiveDate) -> HeatmapDay {
 
     let mut completed_temporary = 0;
     let mut incomplete_temporary = 0;
+    let mut missed_temporary = 0;
     let mut cancelled_temporary = 0;
     for todo in &file.temporary {
         match temporary_status_on(todo, date) {
             Some(TemporaryStatus::Completed) => completed_temporary += 1,
             Some(TemporaryStatus::Cancelled) => cancelled_temporary += 1,
+            Some(TemporaryStatus::Missed) => missed_temporary += 1,
             Some(TemporaryStatus::Pending) => incomplete_temporary += 1,
             None => {}
         }
@@ -310,6 +351,8 @@ pub fn heatmap_day(file: &TodoFile, date: NaiveDate) -> HeatmapDay {
         completed_temporary,
         incomplete_daily,
         incomplete_temporary,
+        missed_daily,
+        missed_temporary,
         cancelled_temporary,
         has_journal: file.journals.contains_key(&date),
         completed_count,
@@ -389,6 +432,44 @@ pub fn validate_file(file: &TodoFile) -> Result<(), AppError> {
         }
     }
 
+    let mut miss_keys = BTreeSet::new();
+    for miss in &file.daily_misses {
+        let todo = file
+            .daily
+            .iter()
+            .find(|todo| todo.id == miss.todo_id)
+            .ok_or_else(|| {
+                todo_error(
+                    "invalidTodoData",
+                    format!("Miss references unknown todo: {}", miss.todo_id),
+                )
+            })?;
+        if !daily_is_active(todo, miss.date) {
+            return Err(todo_error(
+                "invalidTodoData",
+                "Daily miss date is outside the todo active range",
+            ));
+        }
+        if miss.title_snapshot.trim().is_empty() {
+            return Err(todo_error(
+                "invalidTodoData",
+                "Daily miss title snapshot cannot be empty",
+            ));
+        }
+        if !miss_keys.insert((miss.todo_id.clone(), miss.date)) {
+            return Err(todo_error(
+                "invalidTodoData",
+                "Duplicate daily miss for todo and date",
+            ));
+        }
+        if completion_keys.contains(&(miss.todo_id.clone(), miss.date)) {
+            return Err(todo_error(
+                "invalidTodoData",
+                "Daily todo cannot be both completed and missed on the same date",
+            ));
+        }
+    }
+
     let mut temporary_ids = BTreeSet::new();
     for todo in &file.temporary {
         if !temporary_ids.insert(&todo.id) {
@@ -414,6 +495,31 @@ pub fn validate_file(file: &TodoFile) -> Result<(), AppError> {
                 "invalidTodoData",
                 "Temporary todo end date cannot precede createdDate",
             ));
+        }
+        let mut missed_dates = BTreeSet::new();
+        for missed_date in &todo.missed_dates {
+            if !missed_dates.insert(*missed_date) {
+                return Err(todo_error(
+                    "invalidTodoData",
+                    "Duplicate temporary todo missed date",
+                ));
+            }
+            if *missed_date < todo.created_date
+                || todo.end_date().is_some_and(|end| *missed_date > end)
+            {
+                return Err(todo_error(
+                    "invalidTodoData",
+                    "Temporary todo missed date is outside its active range",
+                ));
+            }
+            if todo.completed_date == Some(*missed_date)
+                || todo.cancelled_date == Some(*missed_date)
+            {
+                return Err(todo_error(
+                    "invalidTodoData",
+                    "Temporary todo cannot be completed, cancelled, and missed on the same date",
+                ));
+            }
         }
     }
 
@@ -461,6 +567,7 @@ mod tests {
             created_date: date(created),
             completed_date: completed.map(date),
             cancelled_date: cancelled.map(date),
+            missed_dates: Vec::new(),
             title_history: vec![TitleRevision {
                 effective_date: date(created),
                 title: format!("Temporary {id}"),
@@ -554,6 +661,105 @@ mod tests {
             temporary_status_on(&pending, date("2024-01-05")),
             Some(TemporaryStatus::Pending)
         );
+    }
+
+    #[test]
+    fn legacy_todo_files_default_new_missed_fields() {
+        let file: TodoFile = serde_json::from_str(
+            r#"{
+                "schemaVersion": 1,
+                "daily": [],
+                "dailyCompletions": [],
+                "temporary": [{
+                    "id": "t1",
+                    "title": "Legacy",
+                    "createdDate": "2024-01-01",
+                    "titleHistory": []
+                }],
+                "journals": {}
+            }"#,
+        )
+        .unwrap();
+
+        assert!(file.daily_misses.is_empty());
+        assert!(file.temporary[0].missed_dates.is_empty());
+        assert_eq!(file.schema_version, 1);
+        assert_eq!(
+            temporary_status_on(&file.temporary[0], date("2024-01-02")),
+            Some(TemporaryStatus::Pending)
+        );
+    }
+
+    #[test]
+    fn daily_miss_is_date_scoped_and_resets_the_next_day() {
+        let mut file = TodoFile {
+            daily: vec![daily("d1", "2024-01-01", None)],
+            daily_misses: vec![DailyMiss {
+                todo_id: "d1".into(),
+                date: date("2024-01-02"),
+                title_snapshot: "Daily d1".into(),
+            }],
+            ..TodoFile::default()
+        };
+
+        let missed = day_view(&file, date("2024-01-02"));
+        assert!(!missed.daily[0].completed);
+        assert!(missed.daily[0].missed);
+        assert_eq!(missed.completed_count, 0);
+        assert_eq!(missed.total_count, 1);
+
+        let next = day_view(&file, date("2024-01-03"));
+        assert!(!next.daily[0].completed);
+        assert!(!next.daily[0].missed);
+
+        let heatmap = heatmap_day(&file, date("2024-01-02"));
+        assert_eq!(heatmap.missed_daily, 1);
+        assert_eq!(heatmap.incomplete_daily, 0);
+        assert_eq!(heatmap.completed_count, 0);
+
+        file.daily_completions.push(DailyCompletion {
+            todo_id: "d1".into(),
+            date: date("2024-01-02"),
+            title_snapshot: "Daily d1".into(),
+        });
+        assert!(validate_file(&file).is_err());
+    }
+
+    #[test]
+    fn temporary_miss_rolls_over_but_cancellation_terminates() {
+        let mut missed = temporary("t1", "2024-01-01", None, None);
+        missed.missed_dates = vec![date("2024-01-02")];
+        let cancelled = temporary("t2", "2024-01-01", None, Some("2024-01-02"));
+
+        assert_eq!(
+            temporary_status_on(&missed, date("2024-01-02")),
+            Some(TemporaryStatus::Missed)
+        );
+        assert_eq!(
+            temporary_status_on(&missed, date("2024-01-03")),
+            Some(TemporaryStatus::Pending)
+        );
+        assert_eq!(
+            temporary_status_on(&cancelled, date("2024-01-02")),
+            Some(TemporaryStatus::Cancelled)
+        );
+        assert_eq!(temporary_status_on(&cancelled, date("2024-01-03")), None);
+
+        let file = TodoFile {
+            temporary: vec![missed, cancelled],
+            ..TodoFile::default()
+        };
+        let day = day_view(&file, date("2024-01-02"));
+        assert_eq!(day.completed_count, 0);
+        assert_eq!(day.total_count, 1);
+        let heatmap = heatmap_day(&file, date("2024-01-02"));
+        assert_eq!(heatmap.missed_temporary, 1);
+        assert_eq!(heatmap.cancelled_temporary, 1);
+        assert_eq!(heatmap.incomplete_temporary, 0);
+
+        let mut conflicting = file.clone();
+        conflicting.temporary[0].completed_date = Some(date("2024-01-02"));
+        assert!(validate_file(&conflicting).is_err());
     }
 
     #[test]

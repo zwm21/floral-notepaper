@@ -19,7 +19,13 @@ export interface DailyCompletion {
   titleSnapshot: string;
 }
 
-export type TemporaryStatus = "pending" | "completed" | "cancelled";
+export interface DailyMiss {
+  todoId: string;
+  date: LocalDateKey;
+  titleSnapshot: string;
+}
+
+export type TemporaryStatus = "pending" | "completed" | "cancelled" | "missed";
 
 export interface TemporaryTodo {
   id: string;
@@ -27,6 +33,7 @@ export interface TemporaryTodo {
   createdDate: LocalDateKey;
   completedDate?: LocalDateKey;
   cancelledDate?: LocalDateKey;
+  missedDates?: LocalDateKey[];
   titleHistory: TitleRevision[];
 }
 
@@ -34,6 +41,7 @@ export interface DailyDayItem {
   todo: DailyTodo;
   title: string;
   completed: boolean;
+  missed: boolean;
 }
 
 export interface TemporaryDayItem {
@@ -58,6 +66,8 @@ export interface HeatmapDay {
   completedTemporary: number;
   incompleteDaily: number;
   incompleteTemporary: number;
+  missedDaily: number;
+  missedTemporary: number;
   cancelledTemporary: number;
   hasJournal: boolean;
   completedCount: number;

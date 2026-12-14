@@ -1,5 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { DailyTodo, DayView, HeatmapDay, TemporaryStatus, TemporaryTodo } from "./types";
+import type {
+  DailyTodo,
+  DayView,
+  HeatmapDay,
+  TemporaryStatus,
+  TemporaryTodo,
+  TodoKind,
+} from "./types";
 
 export function getTodoDay(date: string): Promise<DayView> {
   return invoke("todos_get_day", { date });
@@ -25,6 +32,10 @@ export function setDailyTodoCompleted(id: string, date: string, completed: boole
   return invoke("daily_set_completed", { id, date, completed });
 }
 
+export function setDailyTodoMissed(id: string, date: string, missed: boolean): Promise<void> {
+  return invoke("daily_set_missed", { id, date, missed });
+}
+
 export function createTemporaryTodo(title: string): Promise<TemporaryTodo> {
   return invoke("temporary_create", { title });
 }
@@ -39,6 +50,10 @@ export function setTemporaryTodoStatus(id: string, status: TemporaryStatus): Pro
 
 export function deleteTemporaryTodo(id: string): Promise<void> {
   return invoke("temporary_delete", { id });
+}
+
+export function reorderTodos(kind: TodoKind, ids: string[]): Promise<void> {
+  return invoke("todos_reorder", { kind, ids });
 }
 
 export function setJournal(date: string, markdown: string): Promise<void> {

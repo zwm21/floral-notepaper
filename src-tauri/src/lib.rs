@@ -5,7 +5,9 @@ pub mod services;
 
 use locales::Locale;
 use services::notes::{default_store, AppConfig, AppError, Note, NoteMetadata, SaveNoteRequest};
-use services::todos::{DailyTodo, DayView, HeatmapDay, TemporaryStatus, TemporaryTodo, TodoStore};
+use services::todos::{
+    DailyTodo, DayView, HeatmapDay, TemporaryStatus, TemporaryTodo, TodoKind, TodoStore,
+};
 use std::{env, fs, io::Write, path::PathBuf};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -104,6 +106,20 @@ fn daily_set_completed(
 }
 
 #[tauri::command]
+fn daily_set_missed(
+    app: AppHandle,
+    id: String,
+    date: String,
+    missed: bool,
+) -> Result<(), AppError> {
+    let _guard = services::todos::lock_todo_file();
+    let date = services::todos::parse_date_key(&date)?;
+    todo_store()?.set_daily_missed(&id, date, missed, services::todos::local_today())?;
+    let _ = app.emit("todos-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
 fn temporary_create(app: AppHandle, title: String) -> Result<TemporaryTodo, AppError> {
     let _guard = services::todos::lock_todo_file();
     let todo = todo_store()?.create_temporary(title, services::todos::local_today())?;
@@ -132,6 +148,14 @@ fn temporary_set_status(app: AppHandle, id: String, status: String) -> Result<()
 fn temporary_delete(app: AppHandle, id: String) -> Result<(), AppError> {
     let _guard = services::todos::lock_todo_file();
     todo_store()?.delete_temporary(&id, services::todos::local_today())?;
+    let _ = app.emit("todos-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn todos_reorder(app: AppHandle, kind: TodoKind, ids: Vec<String>) -> Result<(), AppError> {
+    let _guard = services::todos::lock_todo_file();
+    todo_store()?.reorder(kind, ids)?;
     let _ = app.emit("todos-changed", ());
     Ok(())
 }
@@ -607,10 +631,12 @@ pub fn run() {
             daily_update,
             daily_stop,
             daily_set_completed,
+            daily_set_missed,
             temporary_create,
             temporary_update,
             temporary_set_status,
             temporary_delete,
+            todos_reorder,
             journal_set,
             journal_delete,
             notes_import_markdown,

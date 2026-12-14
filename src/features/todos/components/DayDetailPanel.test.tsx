@@ -15,6 +15,7 @@ const day: DayView = {
       },
       title: "Daily",
       completed: true,
+      missed: false,
     },
   ],
   temporary: [

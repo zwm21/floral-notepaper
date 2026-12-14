@@ -6,7 +6,9 @@ import {
   deleteJournal,
   getTodoDay,
   getTodoHeatmap,
+  reorderTodos,
   setDailyTodoCompleted,
+  setDailyTodoMissed,
   setJournal,
   setTemporaryTodoStatus,
   stopDailyTodo,
@@ -34,8 +36,11 @@ describe("todo api", () => {
     await createDailyTodo("Daily");
     await stopDailyTodo("d1");
     await setDailyTodoCompleted("d1", "2024-02-29", true);
+    await setDailyTodoMissed("d1", "2024-02-29", true);
     await createTemporaryTodo("Temporary");
     await setTemporaryTodoStatus("t1", "cancelled");
+    await setTemporaryTodoStatus("t1", "missed");
+    await reorderTodos("daily", ["d2", "d1"]);
     await setJournal("2024-02-29", "# Note");
     await deleteJournal("2024-02-29");
 
@@ -46,15 +51,28 @@ describe("todo api", () => {
       date: "2024-02-29",
       completed: true,
     });
-    expect(invoke).toHaveBeenNthCalledWith(4, "temporary_create", { title: "Temporary" });
-    expect(invoke).toHaveBeenNthCalledWith(5, "temporary_set_status", {
+    expect(invoke).toHaveBeenNthCalledWith(4, "daily_set_missed", {
+      id: "d1",
+      date: "2024-02-29",
+      missed: true,
+    });
+    expect(invoke).toHaveBeenNthCalledWith(5, "temporary_create", { title: "Temporary" });
+    expect(invoke).toHaveBeenNthCalledWith(6, "temporary_set_status", {
       id: "t1",
       status: "cancelled",
     });
-    expect(invoke).toHaveBeenNthCalledWith(6, "journal_set", {
+    expect(invoke).toHaveBeenNthCalledWith(7, "temporary_set_status", {
+      id: "t1",
+      status: "missed",
+    });
+    expect(invoke).toHaveBeenNthCalledWith(8, "todos_reorder", {
+      kind: "daily",
+      ids: ["d2", "d1"],
+    });
+    expect(invoke).toHaveBeenNthCalledWith(9, "journal_set", {
       date: "2024-02-29",
       markdown: "# Note",
     });
-    expect(invoke).toHaveBeenNthCalledWith(7, "journal_delete", { date: "2024-02-29" });
+    expect(invoke).toHaveBeenNthCalledWith(10, "journal_delete", { date: "2024-02-29" });
   });
 });
