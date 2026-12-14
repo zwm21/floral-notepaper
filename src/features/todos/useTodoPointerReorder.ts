@@ -4,6 +4,7 @@ import {
   applyTodoOrderPreview,
   hasExceededDragThreshold,
   moveTodoWithinStatus,
+  shouldRecapturePointerAfterLoss,
   type TodoSortItem,
 } from "./todoState";
 
@@ -57,6 +58,26 @@ export function useTodoPointerReorder<T extends TodoSortItem>({
     dragRef.current = null;
     resetVisuals();
   }, [resetVisuals]);
+
+  const handleLostPointerCapture = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      const session = dragRef.current;
+      if (!session || session.pointerId !== event.pointerId) return;
+      if (
+        shouldRecapturePointerAfterLoss(session.dragging, event.buttons) &&
+        event.currentTarget.isConnected
+      ) {
+        try {
+          event.currentTarget.setPointerCapture(event.pointerId);
+          return;
+        } catch {
+          // Fall through to cancel when the pointer is no longer active.
+        }
+      }
+      cancel();
+    },
+    [cancel],
+  );
 
   useEffect(() => {
     const session = dragRef.current;
@@ -189,7 +210,7 @@ export function useTodoPointerReorder<T extends TodoSortItem>({
       onPointerMove: move,
       onPointerUp: finish,
       onPointerCancel: cancel,
-      onLostPointerCapture: cancel,
+      onLostPointerCapture: handleLostPointerCapture,
     }),
     getDropIndicator: (id: string) =>
       dropIndicator?.id === id ? dropIndicator.placement : undefined,

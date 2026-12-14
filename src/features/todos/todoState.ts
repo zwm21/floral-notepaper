@@ -93,6 +93,10 @@ export function hasExceededDragThreshold(
   return Math.hypot(clientX - startX, clientY - startY) >= threshold;
 }
 
+export function shouldRecapturePointerAfterLoss(dragging: boolean, buttons: number): boolean {
+  return dragging && buttons === 1;
+}
+
 export function buildTodoContextActions(
   status: TodoRowStatus,
   inTodayTile: boolean,

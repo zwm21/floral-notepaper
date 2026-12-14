@@ -6,6 +6,7 @@ import {
   moveTodoWithinStatus,
   nextTodoCheckboxStatus,
   partitionTodoItems,
+  shouldRecapturePointerAfterLoss,
   type TodoSortItem,
 } from "./todoState";
 
@@ -61,6 +62,12 @@ describe("todo state", () => {
     expect(hasExceededDragThreshold(0, 0, 2, 4)).toBe(false);
     expect(hasExceededDragThreshold(0, 0, 3, 4, 5)).toBe(true);
     expect(hasExceededDragThreshold(10, 10, 15, 10)).toBe(true);
+  });
+
+  it("recaptures an active drag after DOM reordering steals pointer capture", () => {
+    expect(shouldRecapturePointerAfterLoss(true, 1)).toBe(true);
+    expect(shouldRecapturePointerAfterLoss(true, 0)).toBe(false);
+    expect(shouldRecapturePointerAfterLoss(false, 1)).toBe(false);
   });
 
   it("builds the tile todo context actions from the current state", () => {

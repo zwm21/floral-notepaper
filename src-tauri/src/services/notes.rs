@@ -96,9 +96,9 @@ pub struct WindowBounds {
 }
 
 pub(crate) fn merge_config_for_save(previous: &AppConfig, mut config: AppConfig) -> AppConfig {
-    if config.today_todo_tile_bounds.is_none() {
-        config.today_todo_tile_bounds = previous.today_todo_tile_bounds;
-    }
+    // Window events own this field. Settings payloads can be stale even when they
+    // include a value, so config_save must never overwrite the latest bounds.
+    config.today_todo_tile_bounds = previous.today_todo_tile_bounds;
     config
 }
 
@@ -1962,17 +1962,17 @@ mod tests {
             Some(bounds)
         );
 
-        let replacement = WindowBounds {
+        let stale_replacement = WindowBounds {
             x: 40,
             y: 60,
             width: 260,
             height: 260,
         };
-        let mut explicit = saved;
-        explicit.today_todo_tile_bounds = Some(replacement);
+        let mut stale = saved;
+        stale.today_todo_tile_bounds = Some(stale_replacement);
         assert_eq!(
-            merge_config_for_save(&previous, explicit).today_todo_tile_bounds,
-            Some(replacement)
+            merge_config_for_save(&previous, stale).today_todo_tile_bounds,
+            Some(bounds)
         );
     }
 
