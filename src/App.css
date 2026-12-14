@@ -245,10 +245,26 @@ input::placeholder {
   pointer-events: none;
 }
 
+.heatmap-marker-inline {
+  position: static;
+  display: inline-block;
+  flex: 0 0 auto;
+}
+
 .heatmap-marker-pending {
   right: 1px;
   top: 1px;
   background: rgba(255, 255, 255, 0.72);
+}
+
+.heatmap-marker-missed {
+  left: 50%;
+  bottom: 1px;
+  width: 5px;
+  height: 1px;
+  border-radius: 0;
+  background: #dc6b5f;
+  transform: translateX(-50%) rotate(-45deg);
 }
 
 .heatmap-marker-cancelled {

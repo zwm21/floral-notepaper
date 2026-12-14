@@ -12,6 +12,50 @@ export interface HeatmapYearMatrix {
   monthLabels: HeatmapMonthLabel[];
 }
 
+export interface HeatmapSummary {
+  completed: number;
+  missed: number;
+  cancelled: number;
+  journalDays: number;
+  monthlyCompleted: number[];
+}
+
+export function heatmapGridTemplate(weekCount: number): string {
+  if (!Number.isInteger(weekCount) || weekCount < 1) {
+    throw new Error(`Invalid heatmap week count: ${weekCount}`);
+  }
+  return `28px repeat(${weekCount}, minmax(0, 1fr))`;
+}
+
+export function heatmapMonthLabelColumn(
+  weekIndex: number,
+  nextWeekIndex: number,
+  weekCount: number,
+): string {
+  const start = Math.max(0, Math.min(weekIndex, weekCount - 1));
+  const end = Math.max(start + 1, Math.min(nextWeekIndex, weekCount));
+  return `${start + 1} / span ${end - start}`;
+}
+
+export function summarizeHeatmapDays(days: HeatmapDay[]): HeatmapSummary {
+  const summary: HeatmapSummary = {
+    completed: 0,
+    missed: 0,
+    cancelled: 0,
+    journalDays: 0,
+    monthlyCompleted: Array.from({ length: 12 }, () => 0),
+  };
+  for (const day of days) {
+    summary.completed += day.completedCount;
+    summary.missed += day.missedDaily + day.missedTemporary;
+    summary.cancelled += day.cancelledTemporary;
+    if (day.hasJournal) summary.journalDays += 1;
+    const month = Number(day.date.slice(5, 7)) - 1;
+    if (month >= 0 && month < 12) summary.monthlyCompleted[month] += day.completedCount;
+  }
+  return summary;
+}
+
 export function heatmapLevelClass(level: HeatmapDay["level"]): string {
   return `heatmap-level-${level}`;
 }
