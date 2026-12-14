@@ -1,0 +1,332 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { showToast } from "./Toast";
+import { SurfaceResizeHandles } from "./SurfaceResizeHandles";
+import { TileSurface, useTilePalette } from "./TileSurface";
+import { getConfig } from "../features/settings/api";
+import {
+  DEFAULT_TILE_COLOR,
+  normalizeTileColor,
+  resolveTileColor,
+} from "../features/settings/tileColor";
+import type { TileColorMode } from "../features/settings/types";
+import {
+  closeCurrentWindow,
+  showCurrentWindow,
+  startCurrentWindowDrag,
+} from "../features/windows/controls";
+import { openMainToday } from "../features/windows/api";
+import { getErrorMessage } from "../features/notes/api";
+import {
+  createTemporaryTodo,
+  setDailyTodoCompleted,
+  setTemporaryTodoStatus,
+} from "../features/todos/api";
+import { formatDisplayDate, formatShortDate } from "../features/todos/date";
+import { useLocalDate } from "../features/todos/useLocalDate";
+import { useTodayTodos } from "../features/todos/useTodayTodos";
+
+export function TodayTodoTile() {
+  const { t, i18n } = useTranslation();
+  const date = useLocalDate();
+  const { day, refresh } = useTodayTodos(date);
+  const [tileColorMode, setTileColorMode] = useState<TileColorMode>("system");
+  const [tileColorRaw, setTileColorRaw] = useState(DEFAULT_TILE_COLOR);
+  const [tileColor, setTileColor] = useState(DEFAULT_TILE_COLOR);
+  const [surfaceFontSize, setSurfaceFontSize] = useState(14);
+  const [quickTitle, setQuickTitle] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const palette = useTilePalette(tileColor);
+  const shownRef = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getConfig()
+      .then((config) => {
+        if (cancelled) return;
+        const mode = config.tileColorMode ?? "system";
+        const raw = normalizeTileColor(config.tileColor);
+        setTileColorMode(mode);
+        setTileColorRaw(raw);
+        setTileColor(resolveTileColor(mode, raw));
+        setSurfaceFontSize(config.surfaceFontSize ?? 14);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const unlisten = listen("config-changed", (event) => {
+      const config = event.payload as {
+        tileColor?: string;
+        tileColorMode?: TileColorMode;
+        surfaceFontSize?: number;
+      };
+      const mode = config.tileColorMode ?? tileColorMode;
+      const raw = normalizeTileColor(config.tileColor ?? tileColorRaw);
+      setTileColorMode(mode);
+      setTileColorRaw(raw);
+      setTileColor(resolveTileColor(mode, raw));
+      if (config.surfaceFontSize != null) setSurfaceFontSize(config.surfaceFontSize);
+    });
+    return () => {
+      void unlisten.then((fn) => fn());
+    };
+  }, [tileColorMode, tileColorRaw]);
+
+  useEffect(() => {
+    if (tileColorMode !== "system") return;
+    const observer = new MutationObserver(() => {
+      setTileColor(resolveTileColor("system", tileColorRaw));
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    return () => observer.disconnect();
+  }, [tileColorMode, tileColorRaw]);
+
+  useEffect(() => {
+    if (shownRef.current) return;
+    shownRef.current = true;
+    void showCurrentWindow()
+      .then(() => getCurrentWindow().setFocus())
+      .catch(() => undefined);
+  }, []);
+
+  const run = useCallback(
+    async (id: string, action: () => Promise<unknown>) => {
+      setBusyId(id);
+      try {
+        await action();
+        await refresh();
+        return true;
+      } catch (error) {
+        showToast(getErrorMessage(error));
+        return false;
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [refresh],
+  );
+
+  const handleDrag = (event: MouseEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement;
+    if (target.closest("button,input,textarea,[data-surface-resize-handle='true']")) return;
+    if (event.button !== 0) return;
+    void startCurrentWindowDrag().catch(() => undefined);
+  };
+
+  const handleQuickAdd = async () => {
+    const title = quickTitle.trim();
+    if (!title) return;
+    const ok = await run("new", () => createTemporaryTodo(title));
+    if (ok) setQuickTitle("");
+  };
+
+  const progressLabel = useMemo(
+    () =>
+      t("todos.completed", {
+        completed: day?.completedCount ?? 0,
+        total: day?.totalCount ?? 0,
+      }),
+    [day?.completedCount, day?.totalCount, t],
+  );
+
+  return (
+    <TileSurface
+      color={tileColor}
+      palette={palette}
+      width="100%"
+      className="h-full cursor-default"
+      style={{ color: palette.contentColor }}
+      data-surface-mode="tile"
+      data-context-menu="today-todo-tile"
+      onMouseDown={handleDrag}
+    >
+      <div className="flex h-full min-h-0 flex-col">
+        <header className="flex items-start justify-between gap-2 border-b border-current/10 px-3 pb-2 pt-3">
+          <div className="min-w-0">
+            <div className="truncate text-[10px]" style={{ color: palette.titleColor }}>
+              {formatDisplayDate(date, i18n.language)}
+            </div>
+            <div className="mt-0.5 font-mono text-[12px]" style={{ color: palette.contentColor }}>
+              {progressLabel}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              title={t("heatmap.openToday")}
+              aria-label={t("heatmap.openToday")}
+              onMouseDown={(event) => event.stopPropagation()}
+              onClick={() =>
+                void openMainToday().catch((error) => showToast(getErrorMessage(error)))
+              }
+              className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-black/10"
+              style={{ color: palette.contentColor }}
+            >
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path d="M5 12h14M12 5l7 7-7 7" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              title={t("todos.unpinTile")}
+              aria-label={t("todos.unpinTile")}
+              onMouseDown={(event) => event.stopPropagation()}
+              onClick={() => void closeCurrentWindow()}
+              className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-black/10 hover:text-red-400"
+              style={{ color: palette.contentColor }}
+            >
+              <svg
+                width="11"
+                height="11"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+              >
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2 scrollbar-hidden">
+          {day?.daily.length ? (
+            <section>
+              <h2
+                className="mb-1 text-[10px] font-medium tracking-wide"
+                style={{ color: palette.titleColor }}
+              >
+                {t("todos.dailyTitle")}
+              </h2>
+              <div className="space-y-1">
+                {day.daily.map((item) => (
+                  <label
+                    key={item.todo.id}
+                    className="flex items-start gap-2 rounded-md px-1 py-1 hover:bg-black/5"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={item.completed}
+                      disabled={busyId === item.todo.id}
+                      onChange={() =>
+                        void run(item.todo.id, () =>
+                          setDailyTodoCompleted(item.todo.id, date, !item.completed),
+                        )
+                      }
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-bamboo"
+                    />
+                    <span
+                      className={`break-words leading-relaxed ${item.completed ? "line-through opacity-55" : ""}`}
+                      style={{ fontSize: `${surfaceFontSize}px` }}
+                    >
+                      {item.title}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {day?.temporary.length ? (
+            <section>
+              <h2
+                className="mb-1 text-[10px] font-medium tracking-wide"
+                style={{ color: palette.titleColor }}
+              >
+                {t("todos.temporaryTitle")}
+              </h2>
+              <div className="space-y-1">
+                {day.temporary.map((item) => (
+                  <div
+                    key={item.todo.id}
+                    className="group flex items-start gap-2 rounded-md px-1 py-1 hover:bg-black/5"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={item.status === "completed"}
+                      disabled={busyId === item.todo.id || item.status === "cancelled"}
+                      onChange={() =>
+                        void run(item.todo.id, () =>
+                          setTemporaryTodoStatus(
+                            item.todo.id,
+                            item.status === "completed" ? "pending" : "completed",
+                          ),
+                        )
+                      }
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-bamboo"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div
+                        className={`break-words leading-relaxed ${item.status === "completed" || item.status === "cancelled" ? "line-through opacity-55" : ""}`}
+                        style={{ fontSize: `${surfaceFontSize}px` }}
+                      >
+                        {item.title}
+                      </div>
+                      {item.rolledDays > 0 && item.status === "pending" && (
+                        <div className="mt-0.5 text-[9px] opacity-60">
+                          {t("todos.rolledFrom", { date: formatShortDate(item.todo.createdDate) })}
+                        </div>
+                      )}
+                    </div>
+                    {item.status !== "cancelled" && (
+                      <button
+                        type="button"
+                        title={t("todos.cancelTemporary")}
+                        aria-label={t("todos.cancelTemporary")}
+                        onMouseDown={(event) => event.stopPropagation()}
+                        onClick={() =>
+                          void run(item.todo.id, () =>
+                            setTemporaryTodoStatus(item.todo.id, "cancelled"),
+                          )
+                        }
+                        className="shrink-0 opacity-0 transition-opacity hover:text-red-400 group-hover:opacity-60"
+                        style={{ color: palette.contentColor }}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {!day?.daily.length && !day?.temporary.length && (
+            <p className="py-6 text-center text-[11px] opacity-55">{t("todos.emptyTemporary")}</p>
+          )}
+        </div>
+
+        <div className="border-t border-current/10 p-2">
+          <input
+            value={quickTitle}
+            onChange={(event) => setQuickTitle(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") void handleQuickAdd();
+            }}
+            placeholder={t("notepad.quickTodo.placeholder")}
+            className="w-full rounded-md bg-black/5 px-2 py-1.5 text-[11px] placeholder:opacity-45"
+            style={{ color: palette.contentColor, fontSize: `${surfaceFontSize}px` }}
+          />
+        </div>
+      </div>
+      <SurfaceResizeHandles />
+    </TileSurface>
+  );
+}

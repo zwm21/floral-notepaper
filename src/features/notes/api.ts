@@ -17,10 +17,20 @@ const LOCALIZED_ERROR_CODES = new Set([
   "categoryNotFound",
   "desktopConfig",
   "duplicateShortcut",
+  "invalidDate",
+  "invalidDateRange",
+  "invalidTemporaryStatus",
+  "invalidTodoData",
   "noPool",
   "noteNotFound",
+  "readOnlyDate",
+  "temporaryNotDeletable",
+  "todoNotFound",
+  "todoTitleEmpty",
+  "todosCorrupt",
   "unsupportedFile",
   "unsupportedShortcut",
+  "unsupportedTodoSchema",
 ]);
 
 export function listNotes(): Promise<NoteMetadata[]> {
@@ -112,7 +122,7 @@ function parseAppError(error: unknown): {
 
 function shortcutFieldLabel(field: string | undefined, translate: TFunction): string | null {
   if (field === "globalShortcut") {
-    return translate("settings.quickNoteShortcut", { defaultValue: "呼出小窗快捷键" });
+    return translate("settings.quickNoteShortcut", { defaultValue: "快速 Todo 快捷键" });
   }
 
   if (field === "toggleVisibilityShortcut") {
@@ -177,6 +187,36 @@ function getLocalizedAppErrorMessage(
       return translate("errors.desktopConfig", { defaultValue: "桌面配置更新失败" });
     case "noPool":
       return translate("errors.noPool", { defaultValue: "便签窗口池尚未初始化" });
+    case "invalidDate":
+      return translate("errors.invalidDate", { defaultValue: "日期格式无效" });
+    case "invalidDateRange":
+      return translate("errors.invalidDateRange", { defaultValue: "日期范围无效" });
+    case "readOnlyDate":
+      return translate("errors.readOnlyDate", { defaultValue: "过去和未来日期只读，只能修改今天" });
+    case "unsupportedTodoSchema":
+      return translate("errors.unsupportedTodoSchema", {
+        defaultValue: "Todo 数据版本不受支持",
+      });
+    case "invalidTodoData":
+      return translate("errors.invalidTodoData", { defaultValue: "Todo 数据损坏或不一致" });
+    case "todosCorrupt":
+      return translate("errors.todosCorrupt", {
+        defaultValue: "无法读取 todos.json，已尝试备份损坏文件",
+      });
+    case "todoTitleEmpty":
+      return translate("errors.todoTitleEmpty", { defaultValue: "Todo 标题不能为空" });
+    case "todoNotFound":
+      return translate("errors.todoNotFound", {
+        defaultValue: "找不到该 Todo，或它今日不在生效范围",
+      });
+    case "temporaryNotDeletable":
+      return translate("errors.temporaryNotDeletable", {
+        defaultValue: "只能删除今天创建且尚未完成的临时 Todo",
+      });
+    case "invalidTemporaryStatus":
+      return translate("errors.invalidTemporaryStatus", {
+        defaultValue: "临时 Todo 状态无效",
+      });
     default:
       return null;
   }

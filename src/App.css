@@ -55,9 +55,19 @@
 :root {
   --app-window-radius: 14px;
   --app-surface-radius: 14px;
+  --heatmap-0: #e6e1d8;
+  --heatmap-1: #2d5a3d;
+  --heatmap-2: #4f8a63;
+  --heatmap-3: #8fbd97;
+  --heatmap-4: #c4e6b5;
 }
 
 :root[data-theme="dark"] {
+  --heatmap-0: #3b3935;
+  --heatmap-1: #245c38;
+  --heatmap-2: #347a4b;
+  --heatmap-3: #58a66c;
+  --heatmap-4: #93d59b;
   --color-paper: #222120;
   --color-paper-warm: #2c2a27;
   --color-paper-deep: #3c3935;
@@ -200,6 +210,57 @@ input::placeholder {
 .markdown-selectable svg {
   -webkit-user-select: none;
   user-select: none;
+}
+
+.heatmap-level-0 {
+  background-color: var(--heatmap-0);
+}
+
+.heatmap-level-1 {
+  background-color: var(--heatmap-1);
+}
+
+.heatmap-level-2 {
+  background-color: var(--heatmap-2);
+}
+
+.heatmap-level-3 {
+  background-color: var(--heatmap-3);
+}
+
+.heatmap-level-4 {
+  background-color: var(--heatmap-4);
+}
+
+.heatmap-cell-selected {
+  outline: 2px solid var(--color-bamboo);
+  outline-offset: 1px;
+}
+
+.heatmap-marker {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.heatmap-marker-pending {
+  right: 1px;
+  top: 1px;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.heatmap-marker-cancelled {
+  right: 1px;
+  bottom: 1px;
+  background: #dc6b5f;
+}
+
+.heatmap-marker-journal {
+  left: 1px;
+  bottom: 1px;
+  background: #d8b25a;
 }
 
 /* Noise texture overlay for paper feel */

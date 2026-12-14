@@ -21,6 +21,7 @@
     "default": "預設",
     "delete": "刪除",
     "externalFileCount": "{{count}} 個外部檔案",
+    "loading": "載入中…",
     "noteCount": "{{count}} 篇筆記",
     "operationFailed": "操作失敗",
     "save": "儲存",
@@ -57,7 +58,57 @@
     "unsupportedFile": "僅支援匯入 .md 檔案",
     "unsupportedImageFormat": "不支援的圖片格式",
     "unsupportedShortcut": "{{field}} 配置無效",
-    "unsupportedShortcutGeneric": "快捷鍵配置無效"
+    "unsupportedShortcutGeneric": "快捷鍵配置無效",
+    "invalidDate": "日期格式無效",
+    "invalidDateRange": "日期範圍無效",
+    "readOnlyDate": "過去和未來日期唯讀，只能修改今天",
+    "unsupportedTodoSchema": "Todo 資料版本不受支援",
+    "invalidTodoData": "Todo 資料損壞或不一致",
+    "todosCorrupt": "無法讀取 todos.json，已嘗試備份損壞檔案",
+    "todoTitleEmpty": "Todo 標題不能為空",
+    "todoNotFound": "找不到該 Todo，或它今日不在生效範圍",
+    "temporaryNotDeletable": "只能刪除今天建立且尚未完成的臨時 Todo",
+    "invalidTemporaryStatus": "臨時 Todo 狀態無效"
+  },
+  "heatmap": {
+    "title": "日曆熱力圖",
+    "subtitle": "回看每天留下了什麼",
+    "year": "{{year}} 年",
+    "previousYear": "上一年",
+    "nextYear": "下一年",
+    "currentYear": "回到今年",
+    "legend": "完成數",
+    "less": "少",
+    "more": "多",
+    "today": "今天",
+    "readOnly": "歷史唯讀",
+    "completedDaily": "每日完成",
+    "completedTemporary": "臨時完成",
+    "incompleteDaily": "每日未完成",
+    "incompleteTemporary": "臨時未完成（已順延）",
+    "cancelledTemporary": "臨時已放棄",
+    "hasJournal": "有隨記",
+    "noJournal": "無隨記",
+    "empty": "這一天沒有 Todo 記錄",
+    "tooltip": "{{date}} · 完成 {{completed}} · 未完成 {{incomplete}} · 放棄 {{cancelled}} · {{journal}}",
+    "openToday": "前往今日"
+  },
+  "journal": {
+    "title": "今日隨記",
+    "subtitle": "記錄今天留下了什麼",
+    "edit": "編輯",
+    "preview": "預覽",
+    "placeholder": "寫下今天的心得、備忘或複盤……",
+    "save": "儲存隨記",
+    "saved": "已儲存",
+    "saving": "儲存中…",
+    "saveFailed": "儲存失敗",
+    "empty": "這一天還沒有留下隨記",
+    "delete": "刪除隨記",
+    "readOnly": "歷史隨記唯讀",
+    "staleDraftTitle": "有未儲存的歷史草稿",
+    "staleDraftBody": "{{date}} 的草稿無法補寫，已保留在這裡。",
+    "copyStaleDraft": "複製草稿"
   },
   "markdown": {
     "copied": "已複製",
@@ -173,6 +224,16 @@
       "clear": "清除"
     },
     "emptyState": "還沒有可開啟的筆記",
+    "quickTodo": {
+      "title": "快速 Todo",
+      "temporary": "臨時 Todo",
+      "daily": "每日 Todo",
+      "placeholder": "輸入 Todo，按 Enter 新增…",
+      "add": "新增",
+      "pending": "今日未完成",
+      "empty": "今天沒有未完成的 Todo",
+      "hint": "按 Enter 新增並繼續輸入"
+    },
     "search": {
       "clear": "清除搜尋",
       "noResults": "沒有符合的筆記",
@@ -196,7 +257,9 @@
     "tab": {
       "edit": "編輯",
       "new": "新增",
-      "open": "開啟"
+      "open": "開啟",
+      "todo": "快速 Todo",
+      "note": "隨手記"
     },
     "tooltip": {
       "close": "關閉",
@@ -231,7 +294,7 @@
     },
     "dataDir": "數據目錄",
     "openAtCursor": "快捷鍵開啟時跟隨滑鼠位置",
-    "quickNoteShortcut": "快捷記錄快捷鍵",
+    "quickNoteShortcut": "快速 Todo 快捷鍵",
     "rememberSurfaceSize": "記住小窗尺寸",
     "tabIndentSize": "Tab 縮排寬度",
     "selectFolder": "選擇資料夾",
@@ -250,7 +313,7 @@
         "system": "快捷鍵 {{shortcut}} 與系統快捷鍵衝突",
         "unknown": "檢測完成，但釋放臨時快捷鍵失敗"
       },
-      "forQuickNote": "用於開啟快捷記錄小窗",
+      "forQuickNote": "用於開啟快速 Todo 小窗",
       "needsModifier": "快捷鍵需要包含 Ctrl、Alt 或 Meta/Win",
       "notSet": "未設定",
       "pressHint": "按下快捷鍵；按 Delete 清除。"
@@ -291,7 +354,55 @@
       }
     }
   },
+  "tabs": {
+    "today": "今日 Todo",
+    "review": "日曆熱力圖",
+    "notes": "筆記"
+  },
   "tile": {
     "empty": "空"
+  },
+  "todos": {
+    "title": "今日 Todo",
+    "subtitle": "把今天的事情一件件完成",
+    "progress": "今日進度",
+    "completed": "已完成 {{completed}} / {{total}}",
+    "dailyTitle": "每日 Todo",
+    "dailyDescription": "每天自動出現，完成狀態按天獨立記錄",
+    "temporaryTitle": "臨時 Todo",
+    "temporaryDescription": "未完成會自動順延，直到完成或放棄",
+    "quickAdd": "快速新增",
+    "titlePlaceholder": "輸入 Todo 標題…",
+    "kind": "類型",
+    "daily": "每日",
+    "temporary": "臨時",
+    "add": "新增 Todo",
+    "emptyDaily": "還沒有每日 Todo",
+    "emptyTemporary": "今天沒有臨時 Todo",
+    "rolledFrom": "順延自 {{date}}",
+    "rolledDays": "已順延 {{count}} 天",
+    "completedToday": "今天完成",
+    "cancelledToday": "今天已放棄",
+    "complete": "完成",
+    "uncomplete": "取消完成",
+    "cancelTemporary": "放棄",
+    "restoreTemporary": "恢復",
+    "edit": "編輯",
+    "save": "儲存",
+    "stopDaily": "停用",
+    "confirmStopDaily": "停用後從今天起不再顯示，歷史記錄會保留。確認停用？",
+    "confirm": "確認",
+    "delete": "刪除",
+    "confirmDeleteTemporary": "確認徹底刪除這條今天建立的臨時 Todo？",
+    "pinTile": "釘住今日 Todo 磁貼",
+    "unpinTile": "取消今日 Todo 磁貼",
+    "tilePinned": "今日 Todo 磁貼已釘住",
+    "tileUnpinned": "今日 Todo 磁貼已取消",
+    "loadFailed": "今日 Todo 載入失敗",
+    "operationFailed": "Todo 操作失敗"
+  },
+  "tray": {
+    "quickTodo": "快速 Todo",
+    "todayTodo": "今日 Todo 磁貼"
   }
 }

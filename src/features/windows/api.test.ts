@@ -1,12 +1,25 @@
 import { invoke } from "@tauri-apps/api/core";
-import { describe, expect, test, vi } from "vitest";
-import { openNotepadWindow, openTileWindow, toggleTileWindow, type WindowBounds } from "./api";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  isTodayTodoTileOpen,
+  notepadReady,
+  openMainToday,
+  openNotepadWindow,
+  openTodayTodoTile,
+  openTileWindow,
+  toggleTileWindow,
+  toggleTodayTodoTile,
+  type WindowBounds,
+} from "./api";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(),
 }));
 
 describe("window api", () => {
+  beforeEach(() => {
+    vi.mocked(invoke).mockReset();
+  });
   test("passes optional bounds when opening tile and notepad windows", async () => {
     const bounds: WindowBounds = { x: 12, y: 34, width: 320, height: 240 };
     vi.mocked(invoke).mockResolvedValue("ok");
@@ -21,6 +34,7 @@ describe("window api", () => {
     expect(invoke).toHaveBeenNthCalledWith(2, "open_notepad_window", {
       noteId: "note-1",
       bounds,
+      intent: "note",
     });
   });
 
@@ -32,6 +46,28 @@ describe("window api", () => {
     expect(invoke).toHaveBeenCalledWith("toggle_tile_window", {
       noteId: "note-1",
       bounds: null,
+    });
+  });
+
+  test("controls the dedicated today todo tile and notepad ready handshake", async () => {
+    vi.mocked(invoke).mockResolvedValue(true);
+
+    await openTodayTodoTile();
+    await expect(toggleTodayTodoTile()).resolves.toBe(true);
+    await expect(isTodayTodoTileOpen()).resolves.toBe(true);
+    await openMainToday();
+    await notepadReady("notepad-1");
+    await openNotepadWindow(undefined, undefined, "todo");
+
+    expect(invoke).toHaveBeenNthCalledWith(1, "open_today_todo_tile", { bounds: null });
+    expect(invoke).toHaveBeenNthCalledWith(2, "toggle_today_todo_tile", { bounds: null });
+    expect(invoke).toHaveBeenNthCalledWith(3, "today_todo_tile_is_open");
+    expect(invoke).toHaveBeenNthCalledWith(4, "open_main_today");
+    expect(invoke).toHaveBeenNthCalledWith(5, "notepad_ready", { label: "notepad-1" });
+    expect(invoke).toHaveBeenNthCalledWith(6, "open_notepad_window", {
+      noteId: null,
+      bounds: null,
+      intent: "todo",
     });
   });
 });

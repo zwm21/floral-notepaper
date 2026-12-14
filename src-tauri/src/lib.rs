@@ -5,6 +5,7 @@ pub mod services;
 
 use locales::Locale;
 use services::notes::{default_store, AppConfig, AppError, Note, NoteMetadata, SaveNoteRequest};
+use services::todos::{DailyTodo, DayView, HeatmapDay, TemporaryStatus, TemporaryTodo, TodoStore};
 use std::{env, fs, io::Write, path::PathBuf};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -42,6 +43,114 @@ fn notes_update(app: AppHandle, id: String, request: SaveNoteRequest) -> Result<
 fn notes_delete(app: AppHandle, id: String) -> Result<(), AppError> {
     default_store()?.delete_note(&id)?;
     let _ = app.emit("notes-changed", ());
+    Ok(())
+}
+
+fn todo_store() -> Result<TodoStore, AppError> {
+    Ok(TodoStore::from_data_dir(default_store()?.data_dir()))
+}
+
+#[tauri::command]
+fn todos_get_day(date: String) -> Result<DayView, AppError> {
+    let _guard = services::todos::lock_todo_file();
+    let date = services::todos::parse_date_key(&date)?;
+    todo_store()?.get_day(date)
+}
+
+#[tauri::command]
+fn todos_get_heatmap(from: String, through: String) -> Result<Vec<HeatmapDay>, AppError> {
+    let _guard = services::todos::lock_todo_file();
+    let from = services::todos::parse_date_key(&from)?;
+    let through = services::todos::parse_date_key(&through)?;
+    todo_store()?.get_heatmap(from, through)
+}
+
+#[tauri::command]
+fn daily_create(app: AppHandle, title: String) -> Result<DailyTodo, AppError> {
+    let _guard = services::todos::lock_todo_file();
+    let todo = todo_store()?.create_daily(title, services::todos::local_today())?;
+    let _ = app.emit("todos-changed", ());
+    Ok(todo)
+}
+
+#[tauri::command]
+fn daily_update(app: AppHandle, id: String, title: String) -> Result<DailyTodo, AppError> {
+    let _guard = services::todos::lock_todo_file();
+    let todo = todo_store()?.update_daily(&id, title, services::todos::local_today())?;
+    let _ = app.emit("todos-changed", ());
+    Ok(todo)
+}
+
+#[tauri::command]
+fn daily_stop(app: AppHandle, id: String) -> Result<(), AppError> {
+    let _guard = services::todos::lock_todo_file();
+    todo_store()?.stop_daily(&id, services::todos::local_today())?;
+    let _ = app.emit("todos-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn daily_set_completed(
+    app: AppHandle,
+    id: String,
+    date: String,
+    completed: bool,
+) -> Result<(), AppError> {
+    let _guard = services::todos::lock_todo_file();
+    let date = services::todos::parse_date_key(&date)?;
+    todo_store()?.set_daily_completed(&id, date, completed, services::todos::local_today())?;
+    let _ = app.emit("todos-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn temporary_create(app: AppHandle, title: String) -> Result<TemporaryTodo, AppError> {
+    let _guard = services::todos::lock_todo_file();
+    let todo = todo_store()?.create_temporary(title, services::todos::local_today())?;
+    let _ = app.emit("todos-changed", ());
+    Ok(todo)
+}
+
+#[tauri::command]
+fn temporary_update(app: AppHandle, id: String, title: String) -> Result<TemporaryTodo, AppError> {
+    let _guard = services::todos::lock_todo_file();
+    let todo = todo_store()?.update_temporary(&id, title, services::todos::local_today())?;
+    let _ = app.emit("todos-changed", ());
+    Ok(todo)
+}
+
+#[tauri::command]
+fn temporary_set_status(app: AppHandle, id: String, status: String) -> Result<(), AppError> {
+    let _guard = services::todos::lock_todo_file();
+    let status = status.parse::<TemporaryStatus>()?;
+    todo_store()?.set_temporary_status(&id, status, services::todos::local_today())?;
+    let _ = app.emit("todos-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn temporary_delete(app: AppHandle, id: String) -> Result<(), AppError> {
+    let _guard = services::todos::lock_todo_file();
+    todo_store()?.delete_temporary(&id, services::todos::local_today())?;
+    let _ = app.emit("todos-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn journal_set(app: AppHandle, date: String, markdown: String) -> Result<(), AppError> {
+    let _guard = services::todos::lock_todo_file();
+    let date = services::todos::parse_date_key(&date)?;
+    todo_store()?.set_journal(date, markdown, services::todos::local_today())?;
+    let _ = app.emit("todos-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn journal_delete(app: AppHandle, date: String) -> Result<(), AppError> {
+    let _guard = services::todos::lock_todo_file();
+    let date = services::todos::parse_date_key(&date)?;
+    todo_store()?.delete_journal(date, services::todos::local_today())?;
+    let _ = app.emit("todos-changed", ());
     Ok(())
 }
 
@@ -268,6 +377,7 @@ fn config_save(app: AppHandle, config: AppConfig) -> Result<AppConfig, AppError>
 
 #[tauri::command]
 fn config_migrate_data_dir(app: AppHandle, new_data_dir: String) -> Result<AppConfig, AppError> {
+    let _guard = services::todos::lock_todo_file();
     let store = default_store()?;
     let new_path = PathBuf::from(&new_data_dir).join("floral");
     let new_store = store.migrate_data_to(&new_path)?;
@@ -278,6 +388,7 @@ fn config_migrate_data_dir(app: AppHandle, new_data_dir: String) -> Result<AppCo
 
     let config = new_store.load_config()?;
     let _ = app.emit("config-changed", &config);
+    let _ = app.emit("todos-changed", ());
     Ok(config)
 }
 
@@ -312,8 +423,9 @@ async fn open_notepad_window(
     app: AppHandle,
     note_id: Option<String>,
     bounds: Option<desktop::WindowBounds>,
+    intent: Option<desktop::NotepadIntent>,
 ) -> Result<String, AppError> {
-    desktop::open_notepad_window(app, note_id, bounds).await
+    desktop::open_notepad_window(app, note_id, bounds, intent).await
 }
 
 #[tauri::command]
@@ -355,6 +467,37 @@ async fn toggle_tile_window(
     bounds: Option<desktop::WindowBounds>,
 ) -> Result<bool, AppError> {
     desktop::toggle_tile_window(app, note_id, bounds).await
+}
+
+#[tauri::command]
+async fn open_today_todo_tile(
+    app: AppHandle,
+    bounds: Option<desktop::WindowBounds>,
+) -> Result<String, AppError> {
+    desktop::open_today_todo_tile(app, bounds).await
+}
+
+#[tauri::command]
+async fn toggle_today_todo_tile(
+    app: AppHandle,
+    bounds: Option<desktop::WindowBounds>,
+) -> Result<bool, AppError> {
+    desktop::toggle_today_todo_tile(app, bounds).await
+}
+
+#[tauri::command]
+fn today_todo_tile_is_open(app: AppHandle) -> bool {
+    desktop::today_todo_tile_is_open(&app)
+}
+
+#[tauri::command]
+fn open_main_today(app: AppHandle) -> Result<(), AppError> {
+    desktop::open_main_today(&app)
+}
+
+#[tauri::command]
+fn notepad_ready(app: AppHandle, label: String) -> Result<(), AppError> {
+    desktop::notepad_ready(&app, &label)
 }
 
 #[tauri::command]
@@ -458,6 +601,18 @@ pub fn run() {
             notes_create,
             notes_update,
             notes_delete,
+            todos_get_day,
+            todos_get_heatmap,
+            daily_create,
+            daily_update,
+            daily_stop,
+            daily_set_completed,
+            temporary_create,
+            temporary_update,
+            temporary_set_status,
+            temporary_delete,
+            journal_set,
+            journal_delete,
             notes_import_markdown,
             notes_export_markdown,
             notes_move_category,
@@ -484,6 +639,11 @@ pub fn run() {
             start_window_drag_with_offset,
             open_tile_window,
             toggle_tile_window,
+            open_today_todo_tile,
+            toggle_today_todo_tile,
+            today_todo_tile_is_open,
+            open_main_today,
+            notepad_ready,
             open_note_in_editor,
             take_startup_file
         ])

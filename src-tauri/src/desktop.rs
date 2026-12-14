@@ -4,6 +4,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::{HashMap, HashSet},
     error::Error,
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -408,9 +409,13 @@ use tauri_plugin_autostart::ManagerExt as AutostartExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 const MAIN_WINDOW_LABEL: &str = "main";
+const TODAY_TODO_TILE_LABEL: &str = "tile-today-todo";
+const TODAY_TODO_TILE_URL: &str = "index.html?view=today-todo-tile";
 const TRAY_ID: &str = "main-tray";
 const TRAY_SHOW_MAIN_ID: &str = "show-main";
 const TRAY_QUICK_NOTE_ID: &str = "quick-note";
+const TRAY_QUICK_TODO_ID: &str = "quick-todo";
+const TRAY_TOGGLE_TODAY_TODO_ID: &str = "toggle-today-todo-tile";
 const TRAY_TOGGLE_CLOSE_TO_TRAY_ID: &str = "toggle-close-to-tray";
 const TRAY_TOGGLE_AUTOSTART_ID: &str = "toggle-autostart";
 const TRAY_QUIT_ID: &str = "quit";
@@ -427,6 +432,8 @@ static STARTUP_FILE: Mutex<Option<String>> = Mutex::new(None);
 pub enum TrayMenuAction {
     ShowMain,
     QuickNote,
+    QuickTodo,
+    ToggleTodayTodoTile,
     ToggleCloseToTray,
     ToggleAutostart,
     Quit,
@@ -545,9 +552,26 @@ enum ShortcutAction {
     ToggleVisibility,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum NotepadIntent {
+    #[default]
+    Note,
+    Todo,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct NotepadActivation {
+    pub label: String,
+    pub intent: NotepadIntent,
+}
+
 #[derive(Default)]
 struct NotepadPool {
     available: Mutex<Vec<String>>,
+    ready: Mutex<HashSet<String>>,
+    pending_activations: Mutex<HashMap<String, NotepadIntent>>,
 }
 
 impl NotepadPool {
@@ -563,6 +587,51 @@ impl NotepadPool {
             }
         }
         false
+    }
+
+    fn prepare_recycle(&self, label: &str) {
+        if let Ok(mut pending) = self.pending_activations.lock() {
+            pending.remove(label);
+        }
+    }
+
+    fn forget(&self, label: &str) {
+        if let Ok(mut ready) = self.ready.lock() {
+            ready.remove(label);
+        }
+        if let Ok(mut pending) = self.pending_activations.lock() {
+            pending.remove(label);
+        }
+    }
+
+    fn dispatch_activation(&self, label: String, intent: NotepadIntent) -> bool {
+        let ready = self
+            .ready
+            .lock()
+            .ok()
+            .is_some_and(|set| set.contains(&label));
+        if ready {
+            return true;
+        }
+        if let Ok(mut pending) = self.pending_activations.lock() {
+            pending.insert(label, intent);
+        }
+        false
+    }
+
+    fn mark_ready(&self, label: &str) -> Option<NotepadActivation> {
+        if let Ok(mut ready) = self.ready.lock() {
+            ready.insert(label.to_string());
+        }
+        let intent = self
+            .pending_activations
+            .lock()
+            .ok()
+            .and_then(|mut pending| pending.remove(label))?;
+        Some(NotepadActivation {
+            label: label.to_string(),
+            intent,
+        })
     }
 
     fn is_below_capacity(&self) -> bool {
@@ -650,6 +719,8 @@ pub fn tray_menu_action(id: &str) -> Option<TrayMenuAction> {
     match id {
         TRAY_SHOW_MAIN_ID => Some(TrayMenuAction::ShowMain),
         TRAY_QUICK_NOTE_ID => Some(TrayMenuAction::QuickNote),
+        TRAY_QUICK_TODO_ID => Some(TrayMenuAction::QuickTodo),
+        TRAY_TOGGLE_TODAY_TODO_ID => Some(TrayMenuAction::ToggleTodayTodoTile),
         TRAY_TOGGLE_CLOSE_TO_TRAY_ID => Some(TrayMenuAction::ToggleCloseToTray),
         TRAY_TOGGLE_AUTOSTART_ID => Some(TrayMenuAction::ToggleAutostart),
         TRAY_QUIT_ID => Some(TrayMenuAction::Quit),
@@ -657,7 +728,12 @@ pub fn tray_menu_action(id: &str) -> Option<TrayMenuAction> {
     }
 }
 
-pub fn tray_menu_specs(locale: Locale, close_to_tray: bool, autostart: bool) -> Vec<TrayMenuSpec> {
+pub fn tray_menu_specs(
+    locale: Locale,
+    close_to_tray: bool,
+    autostart: bool,
+    today_todo_tile: bool,
+) -> Vec<TrayMenuSpec> {
     vec![
         TrayMenuSpec {
             id: TRAY_SHOW_MAIN_ID,
@@ -665,9 +741,19 @@ pub fn tray_menu_specs(locale: Locale, close_to_tray: bool, autostart: bool) -> 
             checked: None,
         },
         TrayMenuSpec {
+            id: TRAY_QUICK_TODO_ID,
+            label: locales::tray_quick_todo_label(locale),
+            checked: None,
+        },
+        TrayMenuSpec {
             id: TRAY_QUICK_NOTE_ID,
             label: locales::tray_quick_note_label(locale),
             checked: None,
+        },
+        TrayMenuSpec {
+            id: TRAY_TOGGLE_TODAY_TODO_ID,
+            label: locales::tray_today_todo_tile_label(locale),
+            checked: Some(today_todo_tile),
         },
         TrayMenuSpec {
             id: TRAY_TOGGLE_CLOSE_TO_TRAY_ID,
@@ -700,19 +786,13 @@ fn configured_locale() -> Locale {
 fn build_tray_menu(app: &AppHandle, config: &AppConfig) -> Result<Menu<Wry>, Box<dyn Error>> {
     let locale = locale_from_config(config);
     let autostart = autostart_enabled(app, config.autostart);
-    let specs = tray_menu_specs(locale, config.close_to_tray, autostart);
+    let today_todo_tile = app.get_webview_window(TODAY_TODO_TILE_LABEL).is_some();
+    let specs = tray_menu_specs(locale, config.close_to_tray, autostart, today_todo_tile);
 
     let show_main = MenuItem::with_id(app, specs[0].id, specs[0].label, true, None::<&str>)?;
-    let quick_note = MenuItem::with_id(app, specs[1].id, specs[1].label, true, None::<&str>)?;
-    let close_to_tray = CheckMenuItem::with_id(
-        app,
-        specs[2].id,
-        specs[2].label,
-        true,
-        specs[2].checked.unwrap_or(false),
-        None::<&str>,
-    )?;
-    let autostart = CheckMenuItem::with_id(
+    let quick_todo = MenuItem::with_id(app, specs[1].id, specs[1].label, true, None::<&str>)?;
+    let quick_note = MenuItem::with_id(app, specs[2].id, specs[2].label, true, None::<&str>)?;
+    let today_todo_tile = CheckMenuItem::with_id(
         app,
         specs[3].id,
         specs[3].label,
@@ -720,14 +800,32 @@ fn build_tray_menu(app: &AppHandle, config: &AppConfig) -> Result<Menu<Wry>, Box
         specs[3].checked.unwrap_or(false),
         None::<&str>,
     )?;
+    let close_to_tray = CheckMenuItem::with_id(
+        app,
+        specs[4].id,
+        specs[4].label,
+        true,
+        specs[4].checked.unwrap_or(false),
+        None::<&str>,
+    )?;
+    let autostart = CheckMenuItem::with_id(
+        app,
+        specs[5].id,
+        specs[5].label,
+        true,
+        specs[5].checked.unwrap_or(false),
+        None::<&str>,
+    )?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, specs[4].id, specs[4].label, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, specs[6].id, specs[6].label, true, None::<&str>)?;
 
     Ok(Menu::with_items(
         app,
         &[
             &show_main,
+            &quick_todo,
             &quick_note,
+            &today_todo_tile,
             &close_to_tray,
             &autostart,
             &separator,
@@ -755,7 +853,9 @@ fn refresh_window_titles(app: &AppHandle, config: &AppConfig) -> Result<(), AppE
     }
 
     for (label, window) in app.webview_windows() {
-        if label.starts_with("notepad-") {
+        if label == TODAY_TODO_TILE_LABEL {
+            window.set_title(locales::today_todo_tile_title(locale))?;
+        } else if label.starts_with("notepad-") {
             window.set_title(locales::notepad_window_title(locale))?;
         } else if label.starts_with("tile-") {
             window.set_title(locales::tile_window_title(locale))?;
@@ -947,8 +1047,9 @@ pub async fn open_notepad_window(
     app: AppHandle,
     note_id: Option<String>,
     bounds: Option<WindowBounds>,
+    intent: Option<NotepadIntent>,
 ) -> Result<String, AppError> {
-    open_notepad_window_now(&app, note_id.as_deref(), bounds)
+    open_notepad_window_now(&app, note_id.as_deref(), bounds, intent.unwrap_or_default())
 }
 
 pub async fn open_tile_window(
@@ -965,6 +1066,76 @@ pub async fn toggle_tile_window(
     bounds: Option<WindowBounds>,
 ) -> Result<bool, AppError> {
     toggle_tile_window_now(&app, &note_id, bounds)
+}
+
+pub async fn open_today_todo_tile(
+    app: AppHandle,
+    bounds: Option<WindowBounds>,
+) -> Result<String, AppError> {
+    open_today_todo_tile_now(&app, bounds)
+}
+
+pub async fn toggle_today_todo_tile(
+    app: AppHandle,
+    bounds: Option<WindowBounds>,
+) -> Result<bool, AppError> {
+    toggle_today_todo_tile_now(&app, bounds)
+}
+
+pub fn today_todo_tile_is_open(app: &AppHandle) -> bool {
+    app.get_webview_window(TODAY_TODO_TILE_LABEL).is_some()
+}
+
+pub fn open_main_today(app: &AppHandle) -> Result<(), AppError> {
+    show_main_window(app)?;
+    let _ = app.emit("main-view-changed", "today");
+    Ok(())
+}
+
+fn open_today_todo_tile_now(
+    app: &AppHandle,
+    bounds: Option<WindowBounds>,
+) -> Result<String, AppError> {
+    let locale = configured_locale();
+    let label = open_or_focus_window(
+        app,
+        TODAY_TODO_TILE_LABEL,
+        WindowOpenOptions {
+            url: TODAY_TODO_TILE_URL.to_string(),
+            title: locales::today_todo_tile_title(locale).to_string(),
+            specs: saved_surface_specs(app),
+            decorations: false,
+            always_on_top: true,
+            shadow: false,
+            skip_taskbar: true,
+            bounds,
+        },
+    )?;
+    emit_today_todo_tile_state(app, true);
+    Ok(label)
+}
+
+fn toggle_today_todo_tile_now(
+    app: &AppHandle,
+    bounds: Option<WindowBounds>,
+) -> Result<bool, AppError> {
+    if let Some(window) = app.get_webview_window(TODAY_TODO_TILE_LABEL) {
+        window.close()?;
+        emit_today_todo_tile_state(app, false);
+        return Ok(false);
+    }
+    open_today_todo_tile_now(app, bounds)?;
+    Ok(true)
+}
+
+fn emit_today_todo_tile_state(app: &AppHandle, pinned: bool) {
+    let _ = app.emit(
+        "today-todo-tile-changed",
+        serde_json::json!({ "pinned": pinned }),
+    );
+    if let Ok(config) = load_config() {
+        let _ = refresh_tray_menu(app, &config);
+    }
 }
 
 pub fn extract_file_arg(args: &[String]) -> Option<String> {
@@ -1011,10 +1182,18 @@ pub fn setup_desktop(app: &mut App) -> Result<(), Box<dyn Error>> {
 
 pub fn handle_window_event(window: &Window, event: &WindowEvent) {
     if matches!(event, WindowEvent::Destroyed) {
+        if window.label().starts_with("notepad-") {
+            if let Some(pool) = window.app_handle().try_state::<NotepadPool>() {
+                pool.forget(window.label());
+            }
+        }
         if let Some(note_id) = window.label().strip_prefix("tile-") {
             let _ = window
                 .app_handle()
                 .emit("tile-window-closed", note_id.to_string());
+            if window.label() == TODAY_TODO_TILE_LABEL {
+                emit_today_todo_tile_state(window.app_handle(), false);
+            }
         }
         return;
     }
@@ -1101,7 +1280,13 @@ fn handle_tray_menu_event(app: &AppHandle, id: &str) -> Result<(), Box<dyn Error
     match tray_menu_action(id) {
         Some(TrayMenuAction::ShowMain) => show_main_window(app)?,
         Some(TrayMenuAction::QuickNote) => {
-            open_notepad_window_now(app, None, None)?;
+            open_notepad_window_now(app, None, None, NotepadIntent::Note)?;
+        }
+        Some(TrayMenuAction::QuickTodo) => {
+            open_notepad_window_now(app, None, None, NotepadIntent::Todo)?;
+        }
+        Some(TrayMenuAction::ToggleTodayTodoTile) => {
+            toggle_today_todo_tile_now(app, None)?;
         }
         Some(TrayMenuAction::ToggleCloseToTray) => {
             let config = toggle_close_to_tray(app)?;
@@ -1178,9 +1363,10 @@ fn open_notepad_window_now(
     app: &AppHandle,
     note_id: Option<&str>,
     bounds: Option<WindowBounds>,
+    intent: NotepadIntent,
 ) -> Result<String, AppError> {
     if note_id.is_none() {
-        if let Some(reused) = activate_pooled_notepad(app, bounds) {
+        if let Some(reused) = activate_pooled_notepad(app, bounds, intent) {
             clear_hidden_window_state(app);
             return Ok(reused);
         }
@@ -1191,6 +1377,7 @@ fn open_notepad_window_now(
     let specs = saved_surface_specs(app);
     let url = match note_id {
         Some(id) => format!("index.html?view=notepad&noteId={id}"),
+        None if intent == NotepadIntent::Todo => "index.html?view=notepad&intent=todo".to_string(),
         None => "index.html?view=notepad".to_string(),
     };
 
@@ -1239,7 +1426,11 @@ fn set_webview_memory_usage_level(window: &tauri::WebviewWindow, low: bool) {
     });
 }
 
-fn activate_pooled_notepad(app: &AppHandle, bounds: Option<WindowBounds>) -> Option<String> {
+fn activate_pooled_notepad(
+    app: &AppHandle,
+    bounds: Option<WindowBounds>,
+    intent: NotepadIntent,
+) -> Option<String> {
     let pool = app.try_state::<NotepadPool>()?;
     let label = pool.take()?;
     let window = app.get_webview_window(&label)?;
@@ -1252,11 +1443,31 @@ fn activate_pooled_notepad(app: &AppHandle, bounds: Option<WindowBounds>) -> Opt
     let _ = apply_window_bounds(&window, bounds);
     let _ = window.show();
     let _ = window.set_focus();
-    let _ = window.emit("notepad:activate", label.clone());
+    if pool.dispatch_activation(label.clone(), intent) {
+        let _ = window.emit(
+            "notepad:activate",
+            NotepadActivation {
+                label: label.clone(),
+                intent,
+            },
+        );
+    }
 
     schedule_notepad_replenish(app, 100);
 
     Some(label)
+}
+
+pub fn notepad_ready(app: &AppHandle, label: &str) -> Result<(), AppError> {
+    let Some(pool) = app.try_state::<NotepadPool>() else {
+        return Ok(());
+    };
+    if let Some(activation) = pool.mark_ready(label) {
+        if let Some(window) = app.get_webview_window(label) {
+            let _ = window.emit("notepad:activate", activation);
+        }
+    }
+    Ok(())
 }
 
 pub fn recycle_notepad_window(app: &AppHandle, label: &str) -> Result<(), AppError> {
@@ -1270,7 +1481,10 @@ pub fn recycle_notepad_window(app: &AppHandle, label: &str) -> Result<(), AppErr
 
     let recycled = app
         .try_state::<NotepadPool>()
-        .map(|pool| pool.put(label.to_string()))
+        .map(|pool| {
+            pool.prepare_recycle(label);
+            pool.put(label.to_string())
+        })
         .unwrap_or(false);
 
     if !recycled {
@@ -1694,9 +1908,12 @@ fn setup_global_shortcut_plugin(app: &AppHandle) -> tauri::Result<()> {
                             None
                         };
                         if let Err(error) = app.run_on_main_thread(move || {
-                            if let Err(error) =
-                                open_notepad_window_now(&app_for_closure, None, bounds)
-                            {
+                            if let Err(error) = open_notepad_window_now(
+                                &app_for_closure,
+                                None,
+                                bounds,
+                                NotepadIntent::Todo,
+                            ) {
                                 eprintln!("failed to open notepad from global shortcut: {error}");
                             }
                         }) {
@@ -2039,6 +2256,14 @@ mod tests {
             Some(TrayMenuAction::QuickNote)
         );
         assert_eq!(
+            tray_menu_action("quick-todo"),
+            Some(TrayMenuAction::QuickTodo)
+        );
+        assert_eq!(
+            tray_menu_action("toggle-today-todo-tile"),
+            Some(TrayMenuAction::ToggleTodayTodoTile)
+        );
+        assert_eq!(
             tray_menu_action("toggle-close-to-tray"),
             Some(TrayMenuAction::ToggleCloseToTray)
         );
@@ -2052,21 +2277,38 @@ mod tests {
 
     #[test]
     fn builds_tray_menu_specs_with_configured_checked_state() {
-        let specs = tray_menu_specs(Locale::ZhCn, true, false);
+        let specs = tray_menu_specs(Locale::ZhCn, true, false, true);
         let ids: Vec<_> = specs.iter().map(|spec| spec.id).collect();
 
         assert_eq!(
             ids,
             vec![
                 "show-main",
+                "quick-todo",
                 "quick-note",
+                "toggle-today-todo-tile",
                 "toggle-close-to-tray",
                 "toggle-autostart",
                 "quit"
             ]
         );
-        assert_eq!(specs[2].checked, Some(true));
-        assert_eq!(specs[3].checked, Some(false));
+        assert_eq!(specs[3].checked, Some(true));
+        assert_eq!(specs[4].checked, Some(true));
+        assert_eq!(specs[5].checked, Some(false));
+    }
+
+    #[test]
+    fn notepad_pool_defers_activation_until_frontend_is_ready() {
+        let pool = NotepadPool::default();
+        assert!(!pool.dispatch_activation("notepad-1".into(), NotepadIntent::Todo));
+        let activation = pool.mark_ready("notepad-1").expect("pending activation");
+        assert_eq!(activation.label, "notepad-1");
+        assert_eq!(activation.intent, NotepadIntent::Todo);
+        assert!(pool.dispatch_activation("notepad-1".into(), NotepadIntent::Note));
+        pool.prepare_recycle("notepad-1");
+        assert!(pool.dispatch_activation("notepad-1".into(), NotepadIntent::Todo));
+        pool.forget("notepad-1");
+        assert!(!pool.dispatch_activation("notepad-1".into(), NotepadIntent::Note));
     }
 
     #[test]
@@ -2342,6 +2584,8 @@ mod tests {
         assert_eq!(notepad_window_label(Some("abc-123")), "notepad-abc-123");
         assert!(notepad_window_label(None).starts_with("notepad-"));
         assert_eq!(tile_window_label("note-1"), "tile-note-1");
+        assert_eq!(TODAY_TODO_TILE_LABEL, "tile-today-todo");
+        assert_eq!(TODAY_TODO_TILE_URL, "index.html?view=today-todo-tile");
     }
 
     #[test]
@@ -2365,6 +2609,10 @@ mod tests {
             DynamicWindowVisualOptions { transparent: true }
         );
         assert_eq!(
+            dynamic_window_visual_options(TODAY_TODO_TILE_LABEL),
+            DynamicWindowVisualOptions { transparent: true }
+        );
+        assert_eq!(
             dynamic_window_visual_options("main"),
             DynamicWindowVisualOptions { transparent: true }
         );
@@ -2374,6 +2622,7 @@ mod tests {
     fn saves_surface_size_before_notepad_and_tile_windows_close() {
         assert!(should_save_surface_size_before_close("notepad-note-1"));
         assert!(should_save_surface_size_before_close("tile-note-1"));
+        assert!(should_save_surface_size_before_close(TODAY_TODO_TILE_LABEL));
         assert!(!should_save_surface_size_before_close(MAIN_WINDOW_LABEL));
         assert!(!should_save_surface_size_before_close("settings"));
     }
@@ -2393,6 +2642,9 @@ mod tests {
         assert!(windows
             .iter()
             .any(|window| window.as_str() == Some("notepad-*")));
+        assert!(windows
+            .iter()
+            .any(|window| window.as_str() == Some("tile-*")));
         assert!(permissions
             .iter()
             .any(|permission| permission.as_str() == Some("core:window:allow-set-focus")));

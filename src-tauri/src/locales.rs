@@ -44,6 +44,14 @@ pub fn tile_window_title(locale: Locale) -> &'static str {
     }
 }
 
+pub fn today_todo_tile_title(locale: Locale) -> &'static str {
+    match locale {
+        Locale::ZhCn => "花笺 · 今日 Todo",
+        Locale::EnUs => "Floral Notepaper · Today's Todo",
+        Locale::ZhHk => "花箋 · 今日 Todo",
+    }
+}
+
 pub fn tray_tooltip(locale: Locale) -> &'static str {
     app_name(locale)
 }
@@ -61,6 +69,22 @@ pub fn tray_quick_note_label(locale: Locale) -> &'static str {
         Locale::ZhCn => "快速记录",
         Locale::EnUs => "Quick Note",
         Locale::ZhHk => "快速便箋",
+    }
+}
+
+pub fn tray_quick_todo_label(locale: Locale) -> &'static str {
+    match locale {
+        Locale::ZhCn => "快速 Todo",
+        Locale::EnUs => "Quick Todo",
+        Locale::ZhHk => "快速 Todo",
+    }
+}
+
+pub fn tray_today_todo_tile_label(locale: Locale) -> &'static str {
+    match locale {
+        Locale::ZhCn => "今日 Todo 磁贴",
+        Locale::EnUs => "Today's Todo Tile",
+        Locale::ZhHk => "今日 Todo 磁貼",
     }
 }
 
@@ -112,9 +136,18 @@ mod tests {
             "Floral Notepaper Quick Note"
         );
         assert_eq!(tile_window_title(Locale::ZhHk), "花箋磁貼");
+        assert_eq!(
+            today_todo_tile_title(Locale::EnUs),
+            "Floral Notepaper · Today's Todo"
+        );
         assert_eq!(tray_tooltip(Locale::EnUs), "Floral Notepaper");
         assert_eq!(tray_show_main_label(Locale::EnUs), "Open Main Window");
         assert_eq!(tray_quick_note_label(Locale::ZhHk), "快速便箋");
+        assert_eq!(tray_quick_todo_label(Locale::ZhCn), "快速 Todo");
+        assert_eq!(
+            tray_today_todo_tile_label(Locale::EnUs),
+            "Today's Todo Tile"
+        );
         assert_eq!(
             tray_toggle_close_to_tray_label(Locale::EnUs),
             "Close to Tray"

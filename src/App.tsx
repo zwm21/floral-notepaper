@@ -4,6 +4,7 @@ import { ContextMenuProvider } from "./components/ContextMenu";
 import { MainWindow } from "./components/MainWindow";
 import { NotePad } from "./components/NotePad";
 import { TileShowcase } from "./components/TileShowcase";
+import { TodayTodoTile } from "./components/TodayTodoTile";
 import { ToastContainer } from "./components/Toast";
 import { tabToIndentListener } from "indent-textarea";
 import { getConfig } from "./features/settings/api";
@@ -80,7 +81,9 @@ function App() {
         {activeView === "main" ? (
           <MainWindow />
         ) : activeView === "notepad" ? (
-          <NotePad initialNoteId={route.noteId} />
+          <NotePad initialNoteId={route.noteId} initialIntent={route.intent} />
+        ) : activeView === "today-todo-tile" ? (
+          <TodayTodoTile />
         ) : (
           <TileShowcase noteId={route.noteId} />
         )}

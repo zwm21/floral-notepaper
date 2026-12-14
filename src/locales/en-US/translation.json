@@ -21,6 +21,7 @@
     "default": "Default",
     "delete": "Delete",
     "externalFileCount": "{{count}} external file(s)",
+    "loading": "Loading…",
     "noteCount": "{{count}} note(s)",
     "operationFailed": "Operation failed",
     "save": "Save",
@@ -57,7 +58,57 @@
     "unsupportedFile": "Only .md files are supported",
     "unsupportedImageFormat": "Unsupported image format",
     "unsupportedShortcut": "{{field}} configuration is invalid",
-    "unsupportedShortcutGeneric": "Shortcut configuration is invalid"
+    "unsupportedShortcutGeneric": "Shortcut configuration is invalid",
+    "invalidDate": "Invalid date format",
+    "invalidDateRange": "Invalid date range",
+    "readOnlyDate": "Past and future dates are read-only; only today can be changed",
+    "unsupportedTodoSchema": "Unsupported Todo data version",
+    "invalidTodoData": "Todo data is corrupt or inconsistent",
+    "todosCorrupt": "Could not read todos.json; a backup of the corrupt file was attempted",
+    "todoTitleEmpty": "Todo title cannot be empty",
+    "todoNotFound": "Todo not found or not active today",
+    "temporaryNotDeletable": "Only a pending temporary Todo created today can be deleted",
+    "invalidTemporaryStatus": "Invalid temporary Todo status"
+  },
+  "heatmap": {
+    "title": "Calendar Heatmap",
+    "subtitle": "Review what you left behind each day",
+    "year": "{{year}}",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "currentYear": "Back to this year",
+    "legend": "Completed",
+    "less": "Less",
+    "more": "More",
+    "today": "Today",
+    "readOnly": "History is read-only",
+    "completedDaily": "Daily completed",
+    "completedTemporary": "Temporary completed",
+    "incompleteDaily": "Daily incomplete",
+    "incompleteTemporary": "Temporary incomplete (rolled over)",
+    "cancelledTemporary": "Temporary cancelled",
+    "hasJournal": "Has journal",
+    "noJournal": "No journal",
+    "empty": "No Todo records for this day",
+    "tooltip": "{{date}} · {{completed}} completed · {{incomplete}} incomplete · {{cancelled}} cancelled · {{journal}}",
+    "openToday": "Open Today"
+  },
+  "journal": {
+    "title": "Today's Journal",
+    "subtitle": "Record what you left behind today",
+    "edit": "Edit",
+    "preview": "Preview",
+    "placeholder": "Write a thought, reminder, or review of today…",
+    "save": "Save Journal",
+    "saved": "Saved",
+    "saving": "Saving…",
+    "saveFailed": "Save failed",
+    "empty": "No journal was left for this day",
+    "delete": "Delete Journal",
+    "readOnly": "History is read-only",
+    "staleDraftTitle": "Unsaved historical draft",
+    "staleDraftBody": "The draft for {{date}} cannot be backdated and has been kept here.",
+    "copyStaleDraft": "Copy draft"
   },
   "markdown": {
     "copied": "Copied",
@@ -173,6 +224,16 @@
       "clear": "Clear"
     },
     "emptyState": "No notes available",
+    "quickTodo": {
+      "title": "Quick Todo",
+      "temporary": "Temporary Todo",
+      "daily": "Daily Todo",
+      "placeholder": "Enter a Todo and press Enter…",
+      "add": "Add",
+      "pending": "Pending today",
+      "empty": "No pending Todos for today",
+      "hint": "Press Enter to add and keep typing"
+    },
     "search": {
       "clear": "Clear search",
       "noResults": "No matching notes",
@@ -196,7 +257,9 @@
     "tab": {
       "edit": "Edit",
       "new": "New",
-      "open": "Open"
+      "open": "Open",
+      "todo": "Quick Todo",
+      "note": "Quick Note"
     },
     "tooltip": {
       "close": "Close",
@@ -231,7 +294,7 @@
     },
     "dataDir": "Data directory",
     "openAtCursor": "Open near cursor with shortcut",
-    "quickNoteShortcut": "Quick Note shortcut",
+    "quickNoteShortcut": "Quick Todo shortcut",
     "rememberSurfaceSize": "Remember surface size",
     "tabIndentSize": "Tab indent width",
     "selectFolder": "Select Folder",
@@ -250,7 +313,7 @@
         "system": "Shortcut {{shortcut}} conflicts with a system shortcut",
         "unknown": "Check completed, but failed to release temporary shortcut"
       },
-      "forQuickNote": "Opens the Quick Note window",
+      "forQuickNote": "Opens the Quick Todo window",
       "needsModifier": "Shortcut must include Ctrl, Alt, or Meta/Win",
       "notSet": "Not set",
       "pressHint": "Press shortcut...; press Delete to clear."
@@ -291,7 +354,55 @@
       }
     }
   },
+  "tabs": {
+    "today": "Today's Todo",
+    "review": "Calendar Heatmap",
+    "notes": "Notes"
+  },
   "tile": {
     "empty": "Empty"
+  },
+  "todos": {
+    "title": "Today's Todo",
+    "subtitle": "Finish today one item at a time",
+    "progress": "Today's progress",
+    "completed": "{{completed}} / {{total}} completed",
+    "dailyTitle": "Daily Todo",
+    "dailyDescription": "Appears every day with independent completion per date",
+    "temporaryTitle": "Temporary Todo",
+    "temporaryDescription": "Rolls over until completed or cancelled",
+    "quickAdd": "Quick add",
+    "titlePlaceholder": "Enter a Todo title…",
+    "kind": "Type",
+    "daily": "Daily",
+    "temporary": "Temporary",
+    "add": "Add Todo",
+    "emptyDaily": "No daily Todos yet",
+    "emptyTemporary": "No temporary Todos today",
+    "rolledFrom": "Rolled over from {{date}}",
+    "rolledDays": "Rolled over {{count}} day(s)",
+    "completedToday": "Completed today",
+    "cancelledToday": "Cancelled today",
+    "complete": "Complete",
+    "uncomplete": "Mark incomplete",
+    "cancelTemporary": "Cancel",
+    "restoreTemporary": "Restore",
+    "edit": "Edit",
+    "save": "Save",
+    "stopDaily": "Stop",
+    "confirmStopDaily": "It will disappear from today onward while history is preserved. Stop it?",
+    "confirm": "Confirm",
+    "delete": "Delete",
+    "confirmDeleteTemporary": "Permanently delete this temporary Todo created today?",
+    "pinTile": "Pin Today's Todo Tile",
+    "unpinTile": "Unpin Today's Todo Tile",
+    "tilePinned": "Today's Todo tile is pinned",
+    "tileUnpinned": "Today's Todo tile was unpinned",
+    "loadFailed": "Failed to load today's Todos",
+    "operationFailed": "Todo operation failed"
+  },
+  "tray": {
+    "quickTodo": "Quick Todo",
+    "todayTodo": "Today's Todo Tile"
   }
 }

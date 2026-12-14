@@ -7,10 +7,17 @@ export interface WindowBounds {
   height: number;
 }
 
-export function openNotepadWindow(noteId?: string, bounds?: WindowBounds): Promise<string> {
+export type NotepadIntent = "note" | "todo";
+
+export function openNotepadWindow(
+  noteId?: string,
+  bounds?: WindowBounds,
+  intent: NotepadIntent = "note",
+): Promise<string> {
   return invoke("open_notepad_window", {
     noteId: noteId ?? null,
     bounds: bounds ?? null,
+    intent,
   });
 }
 
@@ -24,6 +31,26 @@ export function toggleTileWindow(noteId: string, bounds?: WindowBounds): Promise
 
 export function openNoteInEditor(noteId: string): Promise<void> {
   return invoke("open_note_in_editor", { noteId });
+}
+
+export function openTodayTodoTile(bounds?: WindowBounds): Promise<string> {
+  return invoke("open_today_todo_tile", { bounds: bounds ?? null });
+}
+
+export function toggleTodayTodoTile(bounds?: WindowBounds): Promise<boolean> {
+  return invoke("toggle_today_todo_tile", { bounds: bounds ?? null });
+}
+
+export function isTodayTodoTileOpen(): Promise<boolean> {
+  return invoke("today_todo_tile_is_open");
+}
+
+export function openMainToday(): Promise<void> {
+  return invoke("open_main_today");
+}
+
+export function notepadReady(label: string): Promise<void> {
+  return invoke("notepad_ready", { label });
 }
 
 export function takeStartupFile(): Promise<string | null> {

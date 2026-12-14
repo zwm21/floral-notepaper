@@ -305,12 +305,18 @@ fn data_dir_from_notes_dir(notes_dir: &str) -> PathBuf {
     path.to_path_buf()
 }
 
-const DATA_DIR_ITEMS: [&str; 4] = ["metadata.json", "notes", "images", "backgrounds"];
+const DATA_DIR_ITEMS: [&str; 5] = [
+    "metadata.json",
+    "notes",
+    "images",
+    "backgrounds",
+    "todos.json",
+];
 
 // 旧版无论 notesDir 指向哪里，metadata.json、images、backgrounds 都固定存放在旧主目录；
 // 数据目录解析到其他位置时必须一并带走，否则笔记内图片引用全部失效、created_at 丢失
 fn migrate_legacy_aux_data(legacy_base_dir: &Path, data_dir: &Path) {
-    for item in ["metadata.json", "images", "backgrounds"] {
+    for item in ["metadata.json", "images", "backgrounds", "todos.json"] {
         let src = legacy_base_dir.join(item);
         let dst = data_dir.join(item);
         if !src.exists() || dst.exists() {
@@ -1897,6 +1903,11 @@ mod tests {
         fs::create_dir_all(old_dir.join("backgrounds")).expect("create backgrounds dir");
         fs::write(old_dir.join("backgrounds").join("bg-1.png"), b"bg").expect("write background");
         fs::write(old_dir.join("metadata.json"), r#"{"notes":[]}"#).expect("write metadata");
+        fs::write(
+            old_dir.join("todos.json"),
+            r#"{"schemaVersion":1,"daily":[],"dailyCompletions":[],"temporary":[],"journals":{}}"#,
+        )
+        .expect("write todos");
         let old_background = old_dir.join("backgrounds").join("bg-1.png");
         fs::write(
             old_dir.join("config.json"),
@@ -1910,6 +1921,7 @@ mod tests {
             .expect("migrate legacy config");
 
         assert!(custom_dir.join("metadata.json").exists());
+        assert!(custom_dir.join("todos.json").exists());
         assert!(custom_dir
             .join("images")
             .join("id-1")
@@ -1917,6 +1929,7 @@ mod tests {
             .exists());
         assert!(custom_dir.join("backgrounds").join("bg-1.png").exists());
         assert!(!old_dir.join("metadata.json").exists());
+        assert!(!old_dir.join("todos.json").exists());
         assert!(!old_dir.join("images").exists());
         assert!(!old_dir.join("backgrounds").exists());
 
@@ -2036,6 +2049,11 @@ mod tests {
                 category: String::new(),
             })
             .expect("create note in old dir");
+        fs::write(
+            old_data.join("todos.json"),
+            r#"{"schemaVersion":1,"daily":[],"dailyCompletions":[],"temporary":[],"journals":{}}"#,
+        )
+        .expect("write old todos");
         old_store.load_config().expect("persist old config");
 
         // 新 store 共享同一 config 目录，但 data_dir 指向新空目录
@@ -2045,7 +2063,9 @@ mod tests {
         assert_eq!(notes.len(), 1);
         assert_eq!(notes[0].id, created.id);
         assert!(new_data.join("metadata.json").exists());
+        assert!(new_data.join("todos.json").exists());
         assert!(!old_data.join("metadata.json").exists());
+        assert!(!old_data.join("todos.json").exists());
 
         let config: AppConfig = serde_json::from_str(
             &fs::read_to_string(new_store.config_path()).expect("read config"),
@@ -2111,6 +2131,9 @@ mod tests {
                 category: String::new(),
             })
             .expect("create note");
+        let todos_content =
+            r#"{"schemaVersion":1,"daily":[],"dailyCompletions":[],"temporary":[],"journals":{}}"#;
+        fs::write(data_dir.join("todos.json"), todos_content).expect("write todos");
 
         let target = root.join("target");
         let new_store = store.migrate_data_to(&target).expect("migrate data dir");
@@ -2118,8 +2141,13 @@ mod tests {
         assert_eq!(new_store.data_dir(), target.as_path());
         assert!(target.join("metadata.json").exists());
         assert!(target.join("notes").exists());
+        assert_eq!(
+            fs::read_to_string(target.join("todos.json")).expect("read migrated todos"),
+            todos_content
+        );
         assert!(!data_dir.join("metadata.json").exists());
         assert!(!data_dir.join("notes").exists());
+        assert!(!data_dir.join("todos.json").exists());
 
         let notes = new_store.list_notes().expect("list notes after migration");
         assert_eq!(notes.len(), 1);

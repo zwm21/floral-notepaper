@@ -19,9 +19,11 @@ import {
   showCurrentWindow,
   startCurrentWindowDrag,
   startCurrentWindowDragWithOffset,
-  startCurrentWindowResize,
 } from "../features/windows/controls";
-import type { ResizeDirection } from "../features/windows/controls";
+import { notepadReady } from "../features/windows/api";
+import type { NotepadIntent } from "../features/windows/api";
+import { QuickTodoPanel } from "../features/todos/components/QuickTodoPanel";
+import { useLocalDate } from "../features/todos/useLocalDate";
 import { getConfig } from "../features/settings/api";
 import {
   DEFAULT_TILE_COLOR,
@@ -50,6 +52,7 @@ import {
 } from "../features/windows/tileWindowEvents";
 import { NotepadOpenPanel } from "./NotepadOpenPanel";
 import { Tile } from "./Tile";
+import { SurfaceResizeHandles } from "./SurfaceResizeHandles";
 
 type OpenMode = "new" | "open";
 type NotePadStatus = "empty" | "opened" | "saved" | "dirty" | "saveFailed" | "copied";
@@ -59,34 +62,8 @@ interface NotePadProps {
   initialSurfaceMode?: NoteSurfaceMode;
   initialAutoSave?: boolean;
   initialTileColor?: string;
+  initialIntent?: NotepadIntent;
 }
-
-const surfaceResizeHandles: Array<{
-  direction: ResizeDirection;
-  className: string;
-  size: string;
-}> = [
-  {
-    direction: "NorthWest",
-    size: "w-8 h-8",
-    className: "top-0 left-0 cursor-nwse-resize",
-  },
-  {
-    direction: "NorthEast",
-    size: "w-5 h-5",
-    className: "top-0 right-0 cursor-nesw-resize",
-  },
-  {
-    direction: "SouthWest",
-    size: "w-8 h-8",
-    className: "bottom-0 left-0 cursor-nesw-resize",
-  },
-  {
-    direction: "SouthEast",
-    size: "w-5 h-5",
-    className: "bottom-0 right-0 cursor-nwse-resize",
-  },
-];
 
 function isTileControlDoubleClickTarget(target: EventTarget | null): boolean {
   return (
@@ -97,33 +74,19 @@ function isTileControlDoubleClickTarget(target: EventTarget | null): boolean {
 
 const TILE_DRAG_START_THRESHOLD_PX = 5;
 
-function SurfaceResizeHandles() {
-  return (
-    <>
-      {surfaceResizeHandles.map((handle) => (
-        <div
-          key={handle.direction}
-          aria-hidden="true"
-          data-surface-resize-handle="true"
-          data-resize-direction={handle.direction}
-          onMouseDown={(event) => {
-            event.stopPropagation();
-            void startCurrentWindowResize(handle.direction).catch(() => undefined);
-          }}
-          className={`absolute ${handle.size} opacity-0 ${handle.className}`}
-        />
-      ))}
-    </>
-  );
-}
-
 export function NotePad({
   initialNoteId,
   initialSurfaceMode = "pad",
   initialAutoSave = true,
   initialTileColor = DEFAULT_TILE_COLOR,
+  initialIntent = "note",
 }: NotePadProps) {
   const { t } = useTranslation();
+  const today = useLocalDate();
+  const [padTab, setPadTab] = useState<"todo" | "note">(initialIntent === "todo" ? "todo" : "note");
+  const padTabRef = useRef(padTab);
+  padTabRef.current = padTab;
+  const quickTodoInputRef = useRef<HTMLInputElement>(null);
   const [surfaceMode, setSurfaceMode] = useState<NoteSurfaceMode>(initialSurfaceMode);
   const [mode, setMode] = useState<OpenMode>("new");
   const [notes, setNotes] = useState<NoteMetadata[]>([]);
@@ -197,6 +160,7 @@ export function NotePad({
     setContent(note.content);
     setMode("new");
     setStatus("opened");
+    setPadTab("note");
   }, []);
 
   useEffect(() => {
@@ -249,7 +213,10 @@ export function NotePad({
         if (!cancelled) {
           hasEnteredOnce.current = true;
           void showCurrentWindow()
-            .then(() => contentRef.current?.focus())
+            .then(() => {
+              if (padTabRef.current === "todo") quickTodoInputRef.current?.focus();
+              else contentRef.current?.focus();
+            })
             .catch(() => undefined);
         }
       });
@@ -309,28 +276,45 @@ export function NotePad({
       // not in Tauri environment (tests)
     }
 
-    const unlisten = listen<string>("notepad:activate", (event) => {
-      if (event.payload !== myLabel) return;
+    const unlisten = listen<{ label: string; intent: NotepadIntent }>(
+      "notepad:activate",
+      (event) => {
+        if (event.payload.label !== myLabel) return;
 
-      isStandby.current = false;
-      dormantRef.current = false;
-      hasEnteredOnce.current = true;
-      setEditingNoteId(null);
-      setTitle("");
-      setContent("");
-      setMode("new");
-      setStatus("empty");
-      setIsExiting(false);
-      setSurfaceMode("pad");
-      void refreshNotes().catch(() => undefined);
-      void showCurrentWindow()
-        .then(() => contentRef.current?.focus())
-        .catch(() => undefined);
-    });
+        isStandby.current = false;
+        dormantRef.current = false;
+        hasEnteredOnce.current = true;
+        setEditingNoteId(null);
+        setTitle("");
+        setContent("");
+        setMode("new");
+        setStatus("empty");
+        setIsExiting(false);
+        setSurfaceMode("pad");
+        setPadTab(event.payload.intent === "todo" ? "todo" : "note");
+        void refreshNotes().catch(() => undefined);
+        void showCurrentWindow()
+          .then(() => {
+            if (event.payload.intent === "todo") quickTodoInputRef.current?.focus();
+            else contentRef.current?.focus();
+          })
+          .catch(() => undefined);
+      },
+    );
     return () => {
       void unlisten.then((fn) => fn());
     };
   }, [refreshNotes]);
+
+  useEffect(() => {
+    let label = "";
+    try {
+      label = getCurrentWindow().label;
+    } catch {
+      // not in Tauri environment (tests)
+    }
+    if (label) void notepadReady(label).catch(() => undefined);
+  }, []);
 
   const saveNote = useCallback(async () => {
     const existingCategory = notes.find((n) => n.id === editingNoteId)?.category ?? "";
@@ -519,7 +503,7 @@ export function NotePad({
     function handleKeyDown(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key === "s") {
         event.preventDefault();
-        void handleSaveRef.current();
+        if (padTabRef.current === "note") void handleSaveRef.current();
       }
     }
 
@@ -725,58 +709,102 @@ export function NotePad({
         <div className={padSurfaceClassName} data-surface-mode={surfaceMode}>
           <>
             <div
-              className="flex items-center justify-between px-4 pt-3 pb-0 cursor-default"
+              className="flex flex-wrap items-center justify-between gap-y-1 px-3 pt-2 pb-0 cursor-default"
               onMouseDown={handleDrag}
             >
-              <div className="flex items-center gap-0.5">
+              <div className="flex min-w-0 items-center gap-0.5">
                 <button
-                  onClick={resetDraft}
-                  className={`relative px-3.5 py-1.5 text-[13px] rounded-t-lg transition-all duration-200 cursor-pointer ${
-                    mode === "new"
+                  onClick={() => {
+                    setPadTab("todo");
+                    requestAnimationFrame(() => quickTodoInputRef.current?.focus());
+                  }}
+                  className={`relative px-3 py-1.5 text-[12px] rounded-t-lg transition-all duration-200 cursor-pointer ${
+                    padTab === "todo"
                       ? "text-bamboo font-medium"
                       : "text-ink-ghost hover:text-ink-faint"
                   }`}
                 >
-                  {editingNoteId ? tabLabels.edit : tabLabels.new}
-                  {mode === "new" && (
+                  {t("notepad.tab.todo", { defaultValue: "快速 Todo" })}
+                  {padTab === "todo" && (
                     <div className="absolute bottom-0 left-3 right-3 h-[2px] bg-bamboo rounded-full" />
                   )}
                 </button>
                 <button
-                  onClick={() => setMode("open")}
-                  className={`relative px-3.5 py-1.5 text-[13px] rounded-t-lg transition-all duration-200 cursor-pointer ${
-                    mode === "open"
+                  onClick={() => {
+                    setPadTab("note");
+                    requestAnimationFrame(() => contentRef.current?.focus());
+                  }}
+                  className={`relative px-3 py-1.5 text-[12px] rounded-t-lg transition-all duration-200 cursor-pointer ${
+                    padTab === "note"
                       ? "text-bamboo font-medium"
                       : "text-ink-ghost hover:text-ink-faint"
                   }`}
                 >
-                  {tabLabels.open}
-                  {mode === "open" && (
+                  {t("notepad.tab.note", { defaultValue: "随手记" })}
+                  {padTab === "note" && (
                     <div className="absolute bottom-0 left-3 right-3 h-[2px] bg-bamboo rounded-full" />
                   )}
                 </button>
+                {padTab === "note" && (
+                  <div className="ml-2 flex items-center gap-0.5 border-l border-paper-deep/40 pl-2">
+                    <button
+                      onClick={() => {
+                        setPadTab("note");
+                        resetDraft();
+                      }}
+                      className={`relative px-2.5 py-1.5 text-[11px] rounded-t-lg transition-all duration-200 cursor-pointer ${
+                        mode === "new"
+                          ? "text-bamboo font-medium"
+                          : "text-ink-ghost hover:text-ink-faint"
+                      }`}
+                    >
+                      {editingNoteId ? tabLabels.edit : tabLabels.new}
+                      {mode === "new" && (
+                        <div className="absolute bottom-0 left-2 right-2 h-[2px] bg-bamboo rounded-full" />
+                      )}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setPadTab("note");
+                        setMode("open");
+                      }}
+                      className={`relative px-2.5 py-1.5 text-[11px] rounded-t-lg transition-all duration-200 cursor-pointer ${
+                        mode === "open"
+                          ? "text-bamboo font-medium"
+                          : "text-ink-ghost hover:text-ink-faint"
+                      }`}
+                    >
+                      {tabLabels.open}
+                      {mode === "open" && (
+                        <div className="absolute bottom-0 left-2 right-2 h-[2px] bg-bamboo rounded-full" />
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="ml-auto flex items-center gap-1.5">
-                <button
-                  onClick={() => void handlePin()}
-                  className="group w-7 h-7 flex items-center justify-center rounded-lg transition-all duration-200 cursor-pointer text-ink-ghost hover:text-ink-faint hover:bg-paper-warm"
-                  title={t("notepad.tooltip.pinToTile", { defaultValue: "转为磁贴" })}
-                >
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+                {padTab === "note" && (
+                  <button
+                    onClick={() => void handlePin()}
+                    className="group w-7 h-7 flex items-center justify-center rounded-lg transition-all duration-200 cursor-pointer text-ink-ghost hover:text-ink-faint hover:bg-paper-warm"
+                    title={t("notepad.tooltip.pinToTile", { defaultValue: "转为磁贴" })}
                   >
-                    <path d="M12 17v5" />
-                    <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v1a1 1 0 0 0 1 1 1 1 0 0 1 1 1z" />
-                  </svg>
-                </button>
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M12 17v5" />
+                      <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v1a1 1 0 0 0 1 1 1 1 0 0 1 1 1z" />
+                    </svg>
+                  </button>
+                )}
 
                 <button
                   onClick={() => void handleClose()}
@@ -800,7 +828,9 @@ export function NotePad({
 
             <div className="mx-4 mt-1 h-px bg-paper-deep/50" />
 
-            {mode === "new" ? (
+            {padTab === "todo" ? (
+              <QuickTodoPanel date={today} inputRef={quickTodoInputRef} />
+            ) : mode === "new" ? (
               <div
                 data-pad-editor-body="true"
                 className="px-4 pt-3 pb-2 flex flex-col flex-1 min-h-0"

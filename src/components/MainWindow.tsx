@@ -70,7 +70,13 @@ import {
   getNoteContextMenuItems,
   type NoteContextMenuAction,
 } from "../features/notes/noteContextMenu";
-import { openNotepadWindow, takeStartupFile, toggleTileWindow } from "../features/windows/api";
+import {
+  openNotepadWindow,
+  takeStartupFile,
+  toggleTileWindow,
+  isTodayTodoTileOpen,
+  toggleTodayTodoTile,
+} from "../features/windows/api";
 import {
   closeCurrentWindow,
   minimizeCurrentWindow,
@@ -83,7 +89,11 @@ import {
   TILE_WINDOW_UNPINNED_EVENT,
   syncPinnedTileIds,
 } from "../features/windows/tileWindowEvents";
+import { TodayView } from "../features/todos/components/TodayView";
+import { HeatmapView } from "../features/todos/components/HeatmapView";
+import { useLocalDate } from "../features/todos/useLocalDate";
 
+type MainTab = "today" | "review" | "notes";
 type SaveState = "idle" | "dirty" | "saving" | "saved" | "error";
 type SidePanelMode = "about" | "settings";
 
@@ -334,6 +344,9 @@ export function MainWindow({
   initialConfig = undefined,
 }: MainWindowProps = {}) {
   const { t } = useTranslation();
+  const today = useLocalDate();
+  const [mainTab, setMainTab] = useState<MainTab>("today");
+  const [todayTodoTilePinned, setTodayTodoTilePinned] = useState(false);
   const [notes, setNotes] = useState<NoteMetadata[]>([]);
   const [externalFiles, setExternalFiles] = useState<ExternalFile[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -536,6 +549,14 @@ export function MainWindow({
         value: "preview" as ViewMode,
         label: t("settings.defaultView.preview", { defaultValue: "预览" }),
       },
+    ],
+    [t],
+  );
+  const mainTabOptions = useMemo(
+    () => [
+      { value: "today" as const, label: t("tabs.today") },
+      { value: "review" as const, label: t("tabs.review") },
+      { value: "notes" as const, label: t("tabs.notes") },
     ],
     [t],
   );
@@ -862,6 +883,7 @@ export function MainWindow({
   useEffect(() => {
     const unlisten = listen<string>(TILE_WINDOW_CLOSED_EVENT, (event) => {
       setPinnedTileIds((previous) => syncPinnedTileIds(previous, event.payload, false));
+      if (event.payload === "today-todo") setTodayTodoTilePinned(false);
     });
     return () => {
       void unlisten.then((fn) => fn());
@@ -874,6 +896,29 @@ export function MainWindow({
     });
     return () => {
       void unlisten.then((fn) => fn());
+    };
+  }, []);
+
+  useEffect(() => {
+    const syncTileState = () => {
+      void isTodayTodoTileOpen()
+        .then(setTodayTodoTilePinned)
+        .catch(() => undefined);
+    };
+    syncTileState();
+    window.addEventListener("focus", syncTileState);
+    const tileChanged = listen<{ pinned: boolean }>("today-todo-tile-changed", (event) => {
+      setTodayTodoTilePinned(event.payload.pinned);
+    });
+    const viewChanged = listen<MainTab>("main-view-changed", (event) => {
+      if (event.payload === "today" || event.payload === "review" || event.payload === "notes") {
+        setMainTab(event.payload);
+      }
+    });
+    return () => {
+      window.removeEventListener("focus", syncTileState);
+      void tileChanged.then((fn) => fn());
+      void viewChanged.then((fn) => fn());
     };
   }, []);
 
@@ -1472,6 +1517,16 @@ export function MainWindow({
     }
   };
 
+  const handleToggleTodayTile = async () => {
+    try {
+      const pinned = await toggleTodayTodoTile();
+      setTodayTodoTilePinned(pinned);
+      showToast(t(pinned ? "todos.tilePinned" : "todos.tileUnpinned"), "info");
+    } catch (error) {
+      showToast(getErrorMessage(error));
+    }
+  };
+
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
@@ -1778,9 +1833,11 @@ export function MainWindow({
               —
             </span>
             <span className="text-[11px] text-ink-faint font-body truncate max-w-[240px] leading-none translate-y-px">
-              {title ||
-                selectedNote?.preview ||
-                t("common.untitledNote", { defaultValue: "无标题笔记" })}
+              {mainTab === "notes"
+                ? title ||
+                  selectedNote?.preview ||
+                  t("common.untitledNote", { defaultValue: "无标题笔记" })
+                : t(`tabs.${mainTab}`)}
             </span>
           </div>
           <div className="flex items-center">
@@ -1910,7 +1967,33 @@ export function MainWindow({
           </div>
         </div>
 
-        <div className="relative z-10 flex flex-1 min-h-0">
+        <div className="relative z-10 flex h-12 shrink-0 items-center justify-between border-b border-paper-deep/25 bg-paper/35 px-5 backdrop-blur-[1px]">
+          <SlidingButtonGroup
+            options={mainTabOptions}
+            value={mainTab}
+            onChange={setMainTab}
+            className="w-[300px]"
+            buttonClassName="h-7"
+          />
+          {mainTab === "today" && (
+            <button
+              type="button"
+              onClick={() => void handleToggleTodayTile()}
+              className={`rounded-lg border px-3 py-1.5 text-[11px] transition-colors ${
+                todayTodoTilePinned
+                  ? "border-bamboo/30 bg-bamboo-mist text-bamboo"
+                  : "border-paper-deep/40 bg-cloud/50 text-ink-faint hover:border-bamboo/30 hover:text-bamboo"
+              }`}
+            >
+              {todayTodoTilePinned ? t("todos.unpinTile") : t("todos.pinTile")}
+            </button>
+          )}
+        </div>
+
+        <div
+          className="relative z-10 flex-1 min-h-0"
+          style={{ display: mainTab === "notes" ? "flex" : "none" }}
+        >
           <div
             className="border-r border-paper-deep/30 bg-paper/40 shrink-0 overflow-hidden transition-[width] duration-[600ms]"
             style={{ width: sidebarCollapsed ? 0 : sidebarWidth }}
@@ -2894,6 +2977,17 @@ export function MainWindow({
             </div>
           </div>
         </div>
+        <div
+          className="relative z-10 min-h-0 flex-1"
+          style={{ display: mainTab === "today" ? "block" : "none" }}
+        >
+          <TodayView date={today} />
+        </div>
+        {mainTab === "review" && (
+          <div className="relative z-10 min-h-0 flex-1">
+            <HeatmapView />
+          </div>
+        )}
       </div>
       {noteMenu && noteMenuTarget && (
         <div
