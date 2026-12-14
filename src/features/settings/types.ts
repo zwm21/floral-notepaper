@@ -30,6 +30,12 @@ export interface AppConfig {
   splitScrollSync: boolean;
   surfaceWidth?: number;
   surfaceHeight?: number;
+  todayTodoTileBounds?: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  };
   toggleVisibilityShortcut: string;
   openAtCursor: boolean;
   backgroundImagePath?: string;

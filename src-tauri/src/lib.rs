@@ -4,7 +4,9 @@ pub mod locales;
 pub mod services;
 
 use locales::Locale;
-use services::notes::{default_store, AppConfig, AppError, Note, NoteMetadata, SaveNoteRequest};
+use services::notes::{
+    default_store, merge_config_for_save, AppConfig, AppError, Note, NoteMetadata, SaveNoteRequest,
+};
 use services::todos::{
     DailyTodo, DayView, HeatmapDay, TemporaryStatus, TemporaryTodo, TodoKind, TodoStore,
 };
@@ -380,18 +382,21 @@ fn copy_background_image(_app: AppHandle, source_path: String) -> Result<String,
 #[tauri::command]
 fn config_save(app: AppHandle, config: AppConfig) -> Result<AppConfig, AppError> {
     let store = default_store()?;
-    let previous = store.load_config()?;
-    desktop::apply_runtime_config(&app, &previous, &config).map_err(|error| {
-        match error.downcast::<AppError>() {
-            Ok(app_error) => *app_error,
-            Err(error) => AppError {
-                code: "desktopConfig".into(),
-                message: error.to_string(),
-                details: Default::default(),
-            },
-        }
+    let saved = store.update_config(|previous| {
+        let config = merge_config_for_save(previous, config);
+        desktop::apply_runtime_config(&app, previous, &config).map_err(|error| {
+            match error.downcast::<AppError>() {
+                Ok(app_error) => *app_error,
+                Err(error) => AppError {
+                    code: "desktopConfig".into(),
+                    message: error.to_string(),
+                    details: Default::default(),
+                },
+            }
+        })?;
+        *previous = config;
+        Ok(())
     })?;
-    let saved = store.save_config(config)?;
     if let Err(error) = desktop::refresh_shell_state(&app, &saved) {
         eprintln!("failed to refresh desktop shell state: {error}");
     }

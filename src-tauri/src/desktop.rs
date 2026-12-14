@@ -1,3 +1,4 @@
+pub use crate::services::notes::WindowBounds;
 use crate::{
     locales::{self, Locale},
     services::notes::{default_store, AppConfig, AppError},
@@ -10,6 +11,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
         Mutex,
     },
+    time::{Duration, Instant},
 };
 
 mod keyboard_hook {
@@ -502,15 +504,6 @@ enum MainWindowCloseAction {
     AllowClose,
     HideToTray,
     ExitApp,
-}
-
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct WindowBounds {
-    pub x: i32,
-    pub y: i32,
-    pub width: u32,
-    pub height: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1097,18 +1090,26 @@ fn open_today_todo_tile_now(
     bounds: Option<WindowBounds>,
 ) -> Result<String, AppError> {
     let locale = configured_locale();
+    let restore_bounds =
+        if bounds.is_some() || app.get_webview_window(TODAY_TODO_TILE_LABEL).is_some() {
+            bounds
+        } else {
+            load_config()
+                .ok()
+                .and_then(|config| config.today_todo_tile_bounds)
+        };
     let label = open_or_focus_window(
         app,
         TODAY_TODO_TILE_LABEL,
         WindowOpenOptions {
             url: TODAY_TODO_TILE_URL.to_string(),
             title: locales::today_todo_tile_title(locale).to_string(),
-            specs: saved_surface_specs(app),
+            specs: notepad_window_specs(),
             decorations: false,
             always_on_top: true,
             shadow: false,
             skip_taskbar: true,
-            bounds,
+            bounds: restore_bounds,
         },
     )?;
     emit_today_todo_tile_state(app, true);
@@ -1120,6 +1121,7 @@ fn toggle_today_todo_tile_now(
     bounds: Option<WindowBounds>,
 ) -> Result<bool, AppError> {
     if let Some(window) = app.get_webview_window(TODAY_TODO_TILE_LABEL) {
+        save_today_todo_tile_bounds(&window);
         window.close()?;
         emit_today_todo_tile_state(app, false);
         return Ok(false);
@@ -1196,6 +1198,21 @@ pub fn handle_window_event(window: &Window, event: &WindowEvent) {
             }
         }
         return;
+    }
+
+    if window.label() == TODAY_TODO_TILE_LABEL {
+        match event {
+            WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
+                schedule_today_todo_tile_bounds_save(window.app_handle());
+            }
+            WindowEvent::CloseRequested { .. } => {
+                cancel_pending_today_todo_tile_bounds_save();
+                if let Some(webview) = window.app_handle().get_webview_window(window.label()) {
+                    save_today_todo_tile_bounds(&webview);
+                }
+            }
+            _ => {}
+        }
     }
 
     if matches!(event, WindowEvent::CloseRequested { .. })
@@ -1314,10 +1331,10 @@ fn handle_tray_menu_event(app: &AppHandle, id: &str) -> Result<(), Box<dyn Error
 
 fn toggle_close_to_tray(_app: &AppHandle) -> Result<AppConfig, Box<dyn Error>> {
     let store = default_store()?;
-    let mut config = store.load_config()?;
-    config.close_to_tray = !config.close_to_tray;
-    store.save_config(config.clone())?;
-    Ok(config)
+    Ok(store.update_config(|config| {
+        config.close_to_tray = !config.close_to_tray;
+        Ok(())
+    })?)
 }
 
 pub fn show_main_window(app: &AppHandle) -> Result<(), AppError> {
@@ -1500,12 +1517,6 @@ fn save_surface_size(window: &tauri::WebviewWindow) {
     let Ok(store) = default_store() else {
         return;
     };
-    let Ok(mut config) = store.load_config() else {
-        return;
-    };
-    if !config.remember_surface_size {
-        return;
-    }
     let Ok(size) = window.inner_size() else {
         return;
     };
@@ -1516,16 +1527,117 @@ fn save_surface_size(window: &tauri::WebviewWindow) {
     if w == 0 || h == 0 {
         return;
     }
-    if config.surface_width == Some(w) && config.surface_height == Some(h) {
+    let _ = store.update_config(|config| {
+        if !config.remember_surface_size {
+            return Ok(());
+        }
+        if config.surface_width != Some(w) || config.surface_height != Some(h) {
+            config.surface_width = Some(w);
+            config.surface_height = Some(h);
+        }
+        Ok(())
+    });
+}
+
+#[derive(Default)]
+struct TodayTodoTileBoundsDebounce {
+    due: Option<Instant>,
+    running: bool,
+}
+
+static TODAY_TODO_TILE_BOUNDS_DEBOUNCE: Mutex<TodayTodoTileBoundsDebounce> =
+    Mutex::new(TodayTodoTileBoundsDebounce {
+        due: None,
+        running: false,
+    });
+
+fn current_today_todo_tile_bounds(window: &tauri::WebviewWindow) -> Option<WindowBounds> {
+    let position = window.outer_position().ok()?;
+    let size = window.inner_size().ok()?;
+    if size.width == 0 || size.height == 0 {
+        return None;
+    }
+    Some(WindowBounds {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
+    })
+}
+
+fn save_today_todo_tile_bounds(window: &tauri::WebviewWindow) {
+    let Some(bounds) = current_today_todo_tile_bounds(window) else {
+        return;
+    };
+    let Ok(store) = default_store() else {
+        return;
+    };
+    let _ = store.update_config(|config| {
+        if config.today_todo_tile_bounds != Some(bounds) {
+            config.today_todo_tile_bounds = Some(bounds);
+        }
+        Ok(())
+    });
+}
+
+fn schedule_today_todo_tile_bounds_save(app: &AppHandle) {
+    let should_start = {
+        let mut state = TODAY_TODO_TILE_BOUNDS_DEBOUNCE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        state.due = Some(Instant::now() + Duration::from_millis(300));
+        if state.running {
+            false
+        } else {
+            state.running = true;
+            true
+        }
+    };
+    if !should_start {
         return;
     }
-    config.surface_width = Some(w);
-    config.surface_height = Some(h);
-    let _ = store.save_config(config);
+
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_millis(300));
+        let (should_save, keep_running) = {
+            let mut state = TODAY_TODO_TILE_BOUNDS_DEBOUNCE
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            match state.due {
+                Some(due) if Instant::now() < due => (false, true),
+                Some(_) => {
+                    state.due = None;
+                    (true, true)
+                }
+                None => {
+                    state.running = false;
+                    (false, false)
+                }
+            }
+        };
+        if !keep_running {
+            break;
+        }
+        if should_save {
+            let app_for_task = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                if let Some(window) = app_for_task.get_webview_window(TODAY_TODO_TILE_LABEL) {
+                    save_today_todo_tile_bounds(&window);
+                }
+            });
+        }
+    });
+}
+
+fn cancel_pending_today_todo_tile_bounds_save() {
+    if let Ok(mut state) = TODAY_TODO_TILE_BOUNDS_DEBOUNCE.lock() {
+        state.due = None;
+    }
 }
 
 fn should_save_surface_size_before_close(label: &str) -> bool {
-    label.starts_with("notepad-") || label.starts_with("tile-")
+    label != TODAY_TODO_TILE_LABEL && (label.starts_with("notepad-") || label.starts_with("tile-"))
 }
 
 fn schedule_notepad_prewarm(app: &AppHandle) {
@@ -1699,7 +1811,10 @@ fn saved_surface_specs(app: &AppHandle) -> WindowSizeSpec {
 fn visible_surface_size(app: &AppHandle) -> Option<(f64, f64)> {
     let mut fallback: Option<(f64, f64)> = None;
     for (label, window) in app.webview_windows() {
-        if !label.starts_with("notepad-") && !label.starts_with("tile-") {
+        if label != TODAY_TODO_TILE_LABEL
+            && !label.starts_with("notepad-")
+            && !label.starts_with("tile-")
+        {
             continue;
         }
         if !window.is_visible().unwrap_or(false) {
@@ -1801,13 +1916,107 @@ fn open_or_focus_window(
     Ok(label.to_string())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct WorkArea {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+}
+
+fn monitor_work_area(monitor: &tauri::Monitor) -> WorkArea {
+    WorkArea {
+        x: monitor.work_area().position.x,
+        y: monitor.work_area().position.y,
+        width: monitor.work_area().size.width,
+        height: monitor.work_area().size.height,
+    }
+}
+
+fn bounds_intersection_area(bounds: WindowBounds, work: WorkArea) -> i64 {
+    let left = (bounds.x as i64).max(work.x as i64);
+    let top = (bounds.y as i64).max(work.y as i64);
+    let right = (bounds.x as i64 + bounds.width as i64).min(work.x as i64 + work.width as i64);
+    let bottom = (bounds.y as i64 + bounds.height as i64).min(work.y as i64 + work.height as i64);
+    (right - left).max(0) * (bottom - top).max(0)
+}
+
+fn clamp_bounds_to_work_area(
+    bounds: WindowBounds,
+    work: WorkArea,
+    min_width: u32,
+    min_height: u32,
+) -> WindowBounds {
+    let width = bounds.width.max(min_width).max(1).min(work.width.max(1));
+    let height = bounds.height.max(min_height).max(1).min(work.height.max(1));
+    let max_x = work.x as i64 + work.width as i64 - width as i64;
+    let max_y = work.y as i64 + work.height as i64 - height as i64;
+    let x = if width >= work.width {
+        work.x
+    } else {
+        (bounds.x as i64).clamp(work.x as i64, max_x) as i32
+    };
+    let y = if height >= work.height {
+        work.y
+    } else {
+        (bounds.y as i64).clamp(work.y as i64, max_y) as i32
+    };
+    WindowBounds {
+        x,
+        y,
+        width,
+        height,
+    }
+}
+
+fn restore_today_todo_tile_bounds(
+    window: &tauri::WebviewWindow,
+    bounds: WindowBounds,
+) -> WindowBounds {
+    let monitors = window.available_monitors().unwrap_or_default();
+    let center_x = bounds.x as f64 + bounds.width as f64 / 2.0;
+    let center_y = bounds.y as f64 + bounds.height as f64 / 2.0;
+    let best_overlap = monitors
+        .iter()
+        .max_by_key(|monitor| bounds_intersection_area(bounds, monitor_work_area(monitor)))
+        .filter(|monitor| bounds_intersection_area(bounds, monitor_work_area(monitor)) > 0)
+        .cloned();
+    let monitor = window
+        .monitor_from_point(center_x, center_y)
+        .ok()
+        .flatten()
+        .or(best_overlap)
+        .or_else(|| window.primary_monitor().ok().flatten())
+        .or_else(|| monitors.first().cloned());
+
+    match monitor {
+        Some(monitor) => {
+            let scale = monitor.scale_factor();
+            clamp_bounds_to_work_area(
+                bounds,
+                monitor_work_area(&monitor),
+                (220.0 * scale).round().max(1.0) as u32,
+                (220.0 * scale).round().max(1.0) as u32,
+            )
+        }
+        None => bounds,
+    }
+}
+
 fn apply_window_bounds(
     window: &tauri::WebviewWindow,
     bounds: Option<WindowBounds>,
 ) -> Result<(), AppError> {
     if let Some(bounds) = bounds {
-        window.set_position(PhysicalPosition::new(bounds.x, bounds.y))?;
-        window.set_size(PhysicalSize::new(bounds.width, bounds.height))?;
+        let bounds = if window.label() == TODAY_TODO_TILE_LABEL {
+            restore_today_todo_tile_bounds(window, bounds)
+        } else {
+            bounds
+        };
+        if bounds.width > 0 && bounds.height > 0 {
+            window.set_size(PhysicalSize::new(bounds.width, bounds.height))?;
+            window.set_position(PhysicalPosition::new(bounds.x, bounds.y))?;
+        }
     }
 
     Ok(())
@@ -2205,12 +2414,13 @@ fn autostart_enabled(app: &AppHandle, fallback: bool) -> bool {
 
 fn toggle_autostart(app: &AppHandle) -> Result<AppConfig, Box<dyn Error>> {
     let store = default_store()?;
-    let mut config = store.load_config()?;
-    let next_enabled = !config.autostart;
-    apply_autostart(app, next_enabled)?;
-    config.autostart = next_enabled;
-    store.save_config(config.clone())?;
-    Ok(config)
+    Ok(store.update_config(|config| {
+        let next_enabled = !config.autostart;
+        apply_autostart(app, next_enabled)
+            .map_err(|error| AppError::new("desktopConfig", error.to_string()))?;
+        config.autostart = next_enabled;
+        Ok(())
+    })?)
 }
 
 fn apply_autostart(app: &AppHandle, enabled: bool) -> Result<(), Box<dyn Error>> {
@@ -2437,6 +2647,7 @@ mod tests {
             open_at_cursor: true,
             surface_width: None,
             surface_height: None,
+            today_todo_tile_bounds: None,
             toggle_visibility_shortcut: toggle_visibility_shortcut.into(),
             notes_dir: None,
             last_known_base_dir: None,
@@ -2519,6 +2730,7 @@ mod tests {
             open_at_cursor: true,
             surface_width: None,
             surface_height: None,
+            today_todo_tile_bounds: None,
             toggle_visibility_shortcut: String::new(),
             notes_dir: None,
             last_known_base_dir: None,
@@ -2556,6 +2768,7 @@ mod tests {
             open_at_cursor: true,
             surface_width: None,
             surface_height: None,
+            today_todo_tile_bounds: None,
             toggle_visibility_shortcut: "Ctrl+Shift+H".into(),
             notes_dir: None,
             last_known_base_dir: None,
@@ -2619,12 +2832,85 @@ mod tests {
     }
 
     #[test]
-    fn saves_surface_size_before_notepad_and_tile_windows_close() {
+    fn saves_surface_size_before_notepad_and_note_tile_windows_close() {
         assert!(should_save_surface_size_before_close("notepad-note-1"));
         assert!(should_save_surface_size_before_close("tile-note-1"));
-        assert!(should_save_surface_size_before_close(TODAY_TODO_TILE_LABEL));
+        assert!(!should_save_surface_size_before_close(
+            TODAY_TODO_TILE_LABEL
+        ));
         assert!(!should_save_surface_size_before_close(MAIN_WINDOW_LABEL));
         assert!(!should_save_surface_size_before_close("settings"));
+    }
+
+    #[test]
+    fn clamps_restored_bounds_to_negative_coordinate_work_areas() {
+        let work = WorkArea {
+            x: -1920,
+            y: 0,
+            width: 1920,
+            height: 1040,
+        };
+        let clamped = clamp_bounds_to_work_area(
+            WindowBounds {
+                x: -2000,
+                y: 120,
+                width: 300,
+                height: 300,
+            },
+            work,
+            220,
+            220,
+        );
+        assert_eq!(
+            clamped,
+            WindowBounds {
+                x: -1920,
+                y: 120,
+                width: 300,
+                height: 300,
+            }
+        );
+        assert_eq!(
+            bounds_intersection_area(
+                WindowBounds {
+                    x: 5000,
+                    y: 5000,
+                    width: 300,
+                    height: 300,
+                },
+                work,
+            ),
+            0
+        );
+    }
+
+    #[test]
+    fn clamps_oversized_restored_bounds_to_the_work_area() {
+        let work = WorkArea {
+            x: 0,
+            y: 0,
+            width: 1280,
+            height: 720,
+        };
+        assert_eq!(
+            clamp_bounds_to_work_area(
+                WindowBounds {
+                    x: 900,
+                    y: 500,
+                    width: 4000,
+                    height: 3000,
+                },
+                work,
+                220,
+                220,
+            ),
+            WindowBounds {
+                x: 0,
+                y: 0,
+                width: 1280,
+                height: 720,
+            }
+        );
     }
 
     #[test]

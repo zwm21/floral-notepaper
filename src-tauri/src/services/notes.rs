@@ -5,6 +5,7 @@ use std::{
     collections::BTreeMap,
     env, fmt, fs, io,
     path::{Component, Path, PathBuf},
+    sync::{Mutex, MutexGuard},
 };
 use uuid::Uuid;
 
@@ -72,6 +73,8 @@ pub struct AppConfig {
     pub surface_width: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface_height: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub today_todo_tile_bounds: Option<WindowBounds>,
     #[serde(default = "default_toggle_visibility_shortcut")]
     pub toggle_visibility_shortcut: String,
     #[serde(default = "default_open_at_cursor")]
@@ -81,6 +84,22 @@ pub struct AppConfig {
     pub notes_dir: Option<String>,
     #[serde(default, skip_serializing)]
     pub last_known_base_dir: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowBounds {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
+pub(crate) fn merge_config_for_save(previous: &AppConfig, mut config: AppConfig) -> AppConfig {
+    if config.today_todo_tile_bounds.is_none() {
+        config.today_todo_tile_bounds = previous.today_todo_tile_bounds;
+    }
+    config
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -130,7 +149,7 @@ pub struct AppError {
 }
 
 impl AppError {
-    fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
+    pub(crate) fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
             code: code.into(),
             message: message.into(),
@@ -199,6 +218,14 @@ impl From<tauri::Error> for AppError {
 #[serde(rename_all = "camelCase")]
 struct MetadataFile {
     notes: Vec<NoteMetadata>,
+}
+
+pub(crate) static CONFIG_FILE_LOCK: Mutex<()> = Mutex::new(());
+
+pub(crate) fn lock_config_file() -> MutexGuard<'static, ()> {
+    CONFIG_FILE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 #[derive(Debug, Clone)]
@@ -656,6 +683,11 @@ impl NoteStore {
     }
 
     pub fn load_config(&self) -> Result<AppConfig, AppError> {
+        let _guard = lock_config_file();
+        self.load_config_unlocked()
+    }
+
+    fn load_config_unlocked(&self) -> Result<AppConfig, AppError> {
         self.ensure_config_dir()?;
         let path = self.config_path();
         if !path.exists() {
@@ -663,7 +695,7 @@ impl NoteStore {
         }
         if !path.exists() {
             let config = self.default_config();
-            self.save_config(config.clone())?;
+            self.save_config_unlocked(config.clone())?;
             return Ok(config);
         }
 
@@ -678,7 +710,12 @@ impl NoteStore {
         Ok(config)
     }
 
-    pub fn save_config(&self, mut config: AppConfig) -> Result<AppConfig, AppError> {
+    pub fn save_config(&self, config: AppConfig) -> Result<AppConfig, AppError> {
+        let _guard = lock_config_file();
+        self.save_config_unlocked(config)
+    }
+
+    fn save_config_unlocked(&self, mut config: AppConfig) -> Result<AppConfig, AppError> {
         self.ensure_config_dir()?;
         config.data_dir = Some(self.data_dir.to_string_lossy().to_string());
         config.tab_indent_size = config.tab_indent_size.clamp(1, 8);
@@ -686,6 +723,16 @@ impl NoteStore {
         fs::create_dir_all(self.data_dir.join("notes"))?;
         write_json_atomic(&self.config_path(), &config)?;
         Ok(config)
+    }
+
+    pub fn update_config(
+        &self,
+        action: impl FnOnce(&mut AppConfig) -> Result<(), AppError>,
+    ) -> Result<AppConfig, AppError> {
+        let _guard = lock_config_file();
+        let mut config = self.load_config_unlocked()?;
+        action(&mut config)?;
+        self.save_config_unlocked(config)
     }
 
     pub fn list_notes(&self) -> Result<Vec<NoteMetadata>, AppError> {
@@ -1110,6 +1157,7 @@ impl NoteStore {
             split_scroll_sync: true,
             surface_width: None,
             surface_height: None,
+            today_todo_tile_bounds: None,
             toggle_visibility_shortcut: default_toggle_visibility_shortcut(),
             open_at_cursor: default_open_at_cursor(),
             notes_dir: None,
@@ -1815,6 +1863,12 @@ mod tests {
             split_scroll_sync: true,
             surface_width: None,
             surface_height: None,
+            today_todo_tile_bounds: Some(WindowBounds {
+                x: -1200,
+                y: 80,
+                width: 260,
+                height: 300,
+            }),
             toggle_visibility_shortcut: String::new(),
             notes_dir: None,
             last_known_base_dir: None,
@@ -1872,6 +1926,54 @@ mod tests {
         assert_eq!(loaded.locale, "zh-CN");
         assert_eq!(loaded.font_size, 14);
         assert_eq!(loaded.surface_font_size, 14);
+        assert_eq!(loaded.today_todo_tile_bounds, None);
+    }
+
+    #[test]
+    fn settings_save_without_tile_bounds_preserves_previous_bounds() {
+        let store = test_store("tile-bounds");
+        let bounds = WindowBounds {
+            x: -1400,
+            y: 120,
+            width: 300,
+            height: 320,
+        };
+        let previous = store
+            .update_config(|config| {
+                config.today_todo_tile_bounds = Some(bounds);
+                Ok(())
+            })
+            .unwrap();
+
+        let mut incoming = previous.clone();
+        incoming.today_todo_tile_bounds = None;
+        incoming.theme = "dark".into();
+        let saved = store
+            .update_config(|config| {
+                *config = merge_config_for_save(config, incoming);
+                Ok(())
+            })
+            .unwrap();
+
+        assert_eq!(saved.today_todo_tile_bounds, Some(bounds));
+        assert_eq!(saved.theme, "dark");
+        assert_eq!(
+            store.load_config().unwrap().today_todo_tile_bounds,
+            Some(bounds)
+        );
+
+        let replacement = WindowBounds {
+            x: 40,
+            y: 60,
+            width: 260,
+            height: 260,
+        };
+        let mut explicit = saved;
+        explicit.today_todo_tile_bounds = Some(replacement);
+        assert_eq!(
+            merge_config_for_save(&previous, explicit).today_todo_tile_bounds,
+            Some(replacement)
+        );
     }
 
     fn legacy_config_json(notes_dir: &Path, background_image_path: &str) -> String {
