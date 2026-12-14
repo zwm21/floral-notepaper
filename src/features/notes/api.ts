@@ -21,6 +21,7 @@ const LOCALIZED_ERROR_CODES = new Set([
   "invalidDateRange",
   "invalidTemporaryStatus",
   "invalidTodoData",
+  "invalidTodoOrder",
   "noPool",
   "noteNotFound",
   "readOnlyDate",
@@ -211,12 +212,14 @@ function getLocalizedAppErrorMessage(
       });
     case "temporaryNotDeletable":
       return translate("errors.temporaryNotDeletable", {
-        defaultValue: "只能删除今天创建且尚未完成的临时 Todo",
+        defaultValue: "只能删除今天创建且仍有效的临时 Todo",
       });
     case "invalidTemporaryStatus":
       return translate("errors.invalidTemporaryStatus", {
         defaultValue: "临时 Todo 状态无效",
       });
+    case "invalidTodoOrder":
+      return translate("errors.invalidTodoOrder", { defaultValue: "Todo 排序无效" });
     default:
       return null;
   }

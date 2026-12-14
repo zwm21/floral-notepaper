@@ -24,8 +24,10 @@ export function DayDetailPanel({
   const { t, i18n } = useTranslation();
   const readOnly = isPastDateKey(date, today);
   const completedDaily = day?.daily.filter((item) => item.completed) ?? [];
-  const incompleteDaily = day?.daily.filter((item) => !item.completed) ?? [];
+  const missedDaily = day?.daily.filter((item) => item.missed) ?? [];
+  const incompleteDaily = day?.daily.filter((item) => !item.completed && !item.missed) ?? [];
   const completedTemporary = day?.temporary.filter((item) => item.status === "completed") ?? [];
+  const missedTemporary = day?.temporary.filter((item) => item.status === "missed") ?? [];
   const incompleteTemporary = day?.temporary.filter((item) => item.status === "pending") ?? [];
   const cancelledTemporary = day?.temporary.filter((item) => item.status === "cancelled") ?? [];
 
@@ -74,6 +76,36 @@ export function DayDetailPanel({
                   key={`temporary-${item.todo.id}`}
                   title={item.title}
                   checked
+                  disabled
+                  onToggle={() => undefined}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {missedDaily.length + missedTemporary.length > 0 && (
+          <div>
+            <h3 className="mb-2 text-[11px] font-medium tracking-wide text-red-500">
+              {t("heatmap.missedDaily")} / {t("heatmap.missedTemporary")}
+            </h3>
+            <div className="space-y-2">
+              {missedDaily.map((item) => (
+                <TodoCheckRow
+                  key={`daily-${item.todo.id}`}
+                  title={item.title}
+                  checked={false}
+                  missed
+                  disabled
+                  onToggle={() => undefined}
+                />
+              ))}
+              {missedTemporary.map((item) => (
+                <TodoCheckRow
+                  key={`temporary-${item.todo.id}`}
+                  title={item.title}
+                  checked={false}
+                  missed
                   disabled
                   onToggle={() => undefined}
                 />

@@ -67,8 +67,9 @@
     "todosCorrupt": "Could not read todos.json; a backup of the corrupt file was attempted",
     "todoTitleEmpty": "Todo title cannot be empty",
     "todoNotFound": "Todo not found or not active today",
-    "temporaryNotDeletable": "Only a pending temporary Todo created today can be deleted",
-    "invalidTemporaryStatus": "Invalid temporary Todo status"
+    "temporaryNotDeletable": "Only an active temporary Todo created today can be deleted",
+    "invalidTemporaryStatus": "Invalid temporary Todo status",
+    "invalidTodoOrder": "Invalid Todo order"
   },
   "heatmap": {
     "title": "Calendar Heatmap",
@@ -86,11 +87,13 @@
     "completedTemporary": "Temporary completed",
     "incompleteDaily": "Daily incomplete",
     "incompleteTemporary": "Temporary incomplete (rolled over)",
+    "missedDaily": "Daily missed",
+    "missedTemporary": "Temporary missed",
     "cancelledTemporary": "Temporary cancelled",
     "hasJournal": "Has journal",
     "noJournal": "No journal",
     "empty": "No Todo records for this day",
-    "tooltip": "{{date}} · {{completed}} completed · {{incomplete}} incomplete · {{cancelled}} cancelled · {{journal}}",
+    "tooltip": "{{date}} · {{completed}} completed · {{incomplete}} incomplete · {{missed}} missed · {{cancelled}} cancelled · {{journal}}",
     "openToday": "Open Today"
   },
   "journal": {
@@ -382,6 +385,9 @@
     "rolledFrom": "Rolled over from {{date}}",
     "rolledDays": "Rolled over {{count}} day(s)",
     "completedToday": "Completed today",
+    "missedToday": "Not completed today",
+    "markMissed": "Mark missed today",
+    "restoreMissed": "Restore to pending",
     "cancelledToday": "Cancelled today",
     "complete": "Complete",
     "uncomplete": "Mark incomplete",

@@ -50,7 +50,7 @@ export function QuickTodoPanel({ date, inputRef }: QuickTodoPanelProps) {
     inputRef.current?.focus();
   };
 
-  const pendingDaily = day?.daily.filter((item) => !item.completed) ?? [];
+  const pendingDaily = day?.daily.filter((item) => !item.completed && !item.missed) ?? [];
   const pendingTemporary = day?.temporary.filter((item) => item.status === "pending") ?? [];
 
   return (
@@ -100,6 +100,9 @@ export function QuickTodoPanel({ date, inputRef }: QuickTodoPanelProps) {
           <TodoCheckRow
             key={item.todo.id}
             title={item.title}
+            kind="daily"
+            id={item.todo.id}
+            date={date}
             checked={false}
             disabled={busyId === item.todo.id}
             onToggle={() =>
@@ -111,6 +114,9 @@ export function QuickTodoPanel({ date, inputRef }: QuickTodoPanelProps) {
           <TodoCheckRow
             key={item.todo.id}
             title={item.title}
+            kind="temporary"
+            id={item.todo.id}
+            date={date}
             checked={false}
             disabled={busyId === item.todo.id}
             meta={

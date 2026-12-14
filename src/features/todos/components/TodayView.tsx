@@ -7,7 +7,9 @@ import {
   createDailyTodo,
   createTemporaryTodo,
   deleteTemporaryTodo,
+  reorderTodos,
   setDailyTodoCompleted,
+  setDailyTodoMissed,
   setTemporaryTodoStatus,
   stopDailyTodo,
   updateDailyTodo,
@@ -15,6 +17,8 @@ import {
 } from "../api";
 import { formatDisplayDate, formatShortDate } from "../date";
 import type { TodoKind } from "../types";
+import { dailyTodoStatus, partitionTodoItems, temporaryTodoStatus } from "../todoState";
+import { useTodoPointerReorder } from "../useTodoPointerReorder";
 import { useTodayTodos } from "../useTodayTodos";
 import { JournalEditor } from "./JournalEditor";
 import { TodoCheckRow } from "./TodoCheckRow";
@@ -84,6 +88,45 @@ export function TodayView({ date }: TodayViewProps) {
   };
 
   const progress = day && day.totalCount > 0 ? (day.completedCount / day.totalCount) * 100 : 0;
+
+  const handleReorder = async (kind: TodoKind, ids: string[]) => {
+    try {
+      await reorderTodos(kind, ids);
+      await refresh();
+      return true;
+    } catch (cause) {
+      showToast(getErrorMessage(cause), "error");
+      return false;
+    }
+  };
+
+  const dailyGroups = partitionTodoItems(day?.daily ?? [], dailyTodoStatus);
+  const dailySortItems = [...dailyGroups.pending, ...dailyGroups.processed].map((item) => ({
+    id: item.todo.id,
+    status: dailyTodoStatus(item),
+    item,
+  }));
+  const dailyReorder = useTodoPointerReorder({
+    items: dailySortItems,
+    disabled: busyId !== null,
+    onReorder: (ids) => handleReorder("daily", ids),
+  });
+
+  const temporaryGroups = partitionTodoItems(day?.temporary ?? [], (item) =>
+    temporaryTodoStatus(item.status),
+  );
+  const temporarySortItems = [...temporaryGroups.pending, ...temporaryGroups.processed].map(
+    (item) => ({
+      id: item.todo.id,
+      status: temporaryTodoStatus(item.status),
+      item,
+    }),
+  );
+  const temporaryReorder = useTodoPointerReorder({
+    items: temporarySortItems,
+    disabled: busyId !== null,
+    onReorder: (ids) => handleReorder("temporary", ids),
+  });
 
   return (
     <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_320px] gap-4 overflow-y-auto p-5 max-[1100px]:grid-cols-1">
@@ -158,22 +201,30 @@ export function TodayView({ date }: TodayViewProps) {
             </h2>
             <p className="mt-0.5 text-[11px] text-ink-ghost">{t("todos.dailyDescription")}</p>
           </div>
-          <div className="flex flex-col gap-2">
-            {day?.daily.length ? (
-              day.daily.map((item) => {
+          <div className="flex flex-col gap-2" data-todo-list="daily">
+            {dailyReorder.items.length ? (
+              dailyReorder.items.map(({ item }) => {
                 const isEditing = editing?.kind === "daily" && editing.id === item.todo.id;
                 const isConfirm = confirm?.kind === "daily" && confirm.id === item.todo.id;
                 return (
                   <div key={item.todo.id}>
                     <TodoCheckRow
                       title={item.title}
+                      kind="daily"
+                      id={item.todo.id}
+                      date={date}
                       checked={item.completed}
+                      missed={item.missed}
                       disabled={busyId === item.todo.id}
-                      onToggle={() =>
+                      meta={item.missed ? <span>{t("todos.missedToday")}</span> : undefined}
+                      dragProps={dailyReorder.getDragProps(item.todo.id)}
+                      dropIndicator={dailyReorder.getDropIndicator(item.todo.id)}
+                      onToggle={() => {
+                        if (dailyReorder.shouldSuppressClick()) return;
                         void run(item.todo.id, () =>
                           setDailyTodoCompleted(item.todo.id, date, !item.completed),
-                        )
-                      }
+                        );
+                      }}
                       actions={
                         isEditing ? (
                           <>
@@ -204,6 +255,17 @@ export function TodayView({ date }: TodayViewProps) {
                           </>
                         ) : (
                           <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void run(item.todo.id, () =>
+                                  setDailyTodoMissed(item.todo.id, date, !item.missed),
+                                )
+                              }
+                              className="cursor-pointer px-1 text-[11px] text-red-500 hover:text-red-600"
+                            >
+                              {item.missed ? t("todos.restoreMissed") : t("todos.markMissed")}
+                            </button>
                             <button
                               type="button"
                               onClick={() => startEdit("daily", item.todo.id, item.title)}
@@ -259,19 +321,27 @@ export function TodayView({ date }: TodayViewProps) {
             </h2>
             <p className="mt-0.5 text-[11px] text-ink-ghost">{t("todos.temporaryDescription")}</p>
           </div>
-          <div className="flex flex-col gap-2">
-            {day?.temporary.length ? (
-              day.temporary.map((item) => {
+          <div className="flex flex-col gap-2" data-todo-list="temporary">
+            {temporaryReorder.items.length ? (
+              temporaryReorder.items.map(({ item }) => {
                 const isEditing = editing?.kind === "temporary" && editing.id === item.todo.id;
                 const isConfirm = confirm?.kind === "temporary" && confirm.id === item.todo.id;
-                const canDelete = item.todo.createdDate === date && item.status === "pending";
+                const canDelete =
+                  item.todo.createdDate === date &&
+                  (item.status === "pending" || item.status === "missed");
                 return (
                   <div key={item.todo.id}>
                     <TodoCheckRow
                       title={item.title}
+                      kind="temporary"
+                      id={item.todo.id}
+                      date={date}
                       checked={item.status === "completed"}
+                      missed={item.status === "missed"}
                       cancelled={item.status === "cancelled"}
                       disabled={busyId === item.todo.id || item.status === "cancelled"}
+                      dragProps={temporaryReorder.getDragProps(item.todo.id)}
+                      dropIndicator={temporaryReorder.getDropIndicator(item.todo.id)}
                       meta={
                         <>
                           {item.rolledDays > 0 && (
@@ -283,17 +353,19 @@ export function TodayView({ date }: TodayViewProps) {
                             </span>
                           )}
                           {item.status === "completed" && <span>{t("todos.completedToday")}</span>}
+                          {item.status === "missed" && <span>{t("todos.missedToday")}</span>}
                           {item.status === "cancelled" && <span>{t("todos.cancelledToday")}</span>}
                         </>
                       }
-                      onToggle={() =>
+                      onToggle={() => {
+                        if (temporaryReorder.shouldSuppressClick()) return;
                         void run(item.todo.id, () =>
                           setTemporaryTodoStatus(
                             item.todo.id,
                             item.status === "completed" ? "pending" : "completed",
                           ),
-                        )
-                      }
+                        );
+                      }}
                       actions={
                         isEditing ? (
                           <>
@@ -324,6 +396,22 @@ export function TodayView({ date }: TodayViewProps) {
                           </>
                         ) : (
                           <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void run(item.todo.id, () =>
+                                  setTemporaryTodoStatus(
+                                    item.todo.id,
+                                    item.status === "missed" ? "pending" : "missed",
+                                  ),
+                                )
+                              }
+                              className="cursor-pointer px-1 text-[11px] text-red-500 hover:text-red-600"
+                            >
+                              {item.status === "missed"
+                                ? t("todos.restoreMissed")
+                                : t("todos.markMissed")}
+                            </button>
                             <button
                               type="button"
                               onClick={() => startEdit("temporary", item.todo.id, item.title)}

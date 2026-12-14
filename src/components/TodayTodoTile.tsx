@@ -26,12 +26,21 @@ import {
 import { getErrorMessage } from "../features/notes/api";
 import {
   createTemporaryTodo,
+  reorderTodos,
   setDailyTodoCompleted,
   setTemporaryTodoStatus,
 } from "../features/todos/api";
 import { formatDisplayDate, formatShortDate } from "../features/todos/date";
+import type { TodoKind } from "../features/todos/types";
+import {
+  dailyTodoStatus,
+  partitionTodoItems,
+  temporaryTodoStatus,
+} from "../features/todos/todoState";
 import { useLocalDate } from "../features/todos/useLocalDate";
 import { useTodayTodos } from "../features/todos/useTodayTodos";
+import { useTodoPointerReorder } from "../features/todos/useTodoPointerReorder";
+import { TodoCheckRow } from "../features/todos/components/TodoCheckRow";
 
 export function TodayTodoTile() {
   const { t, i18n } = useTranslation();
@@ -132,7 +141,13 @@ export function TodayTodoTile() {
 
   const handleDrag = (event: MouseEvent<HTMLElement>) => {
     const target = event.target as HTMLElement;
-    if (target.closest("button,input,textarea,[data-surface-resize-handle='true']")) return;
+    if (
+      target.closest(
+        "button,input,textarea,[data-todo-item='true'],[data-surface-resize-handle='true']",
+      )
+    ) {
+      return;
+    }
     if (event.button !== 0) return;
     void startCurrentWindowDrag().catch(() => undefined);
   };
@@ -153,6 +168,37 @@ export function TodayTodoTile() {
     [day?.completedCount, day?.totalCount, t],
   );
 
+  const handleReorder = (kind: TodoKind, ids: string[]) =>
+    run(`reorder-${kind}`, () => reorderTodos(kind, ids));
+
+  const dailyGroups = partitionTodoItems(day?.daily ?? [], dailyTodoStatus);
+  const dailySortItems = [...dailyGroups.pending, ...dailyGroups.processed].map((item) => ({
+    id: item.todo.id,
+    status: dailyTodoStatus(item),
+    item,
+  }));
+  const dailyReorder = useTodoPointerReorder({
+    items: dailySortItems,
+    disabled: busyId !== null,
+    onReorder: (ids) => handleReorder("daily", ids),
+  });
+
+  const temporaryGroups = partitionTodoItems(day?.temporary ?? [], (item) =>
+    temporaryTodoStatus(item.status),
+  );
+  const temporarySortItems = [...temporaryGroups.pending, ...temporaryGroups.processed].map(
+    (item) => ({
+      id: item.todo.id,
+      status: temporaryTodoStatus(item.status),
+      item,
+    }),
+  );
+  const temporaryReorder = useTodoPointerReorder({
+    items: temporarySortItems,
+    disabled: busyId !== null,
+    onReorder: (ids) => handleReorder("temporary", ids),
+  });
+
   return (
     <TileSurface
       color={tileColor}
@@ -165,7 +211,7 @@ export function TodayTodoTile() {
       onMouseDown={handleDrag}
     >
       <div className="flex h-full min-h-0 flex-col">
-        <header className="flex items-start justify-between gap-2 border-b border-current/10 px-3 pb-2 pt-3">
+        <header className="flex items-start justify-between gap-2 border-b border-current/10 px-2.5 py-1.5">
           <div className="min-w-0">
             <div className="truncate text-[10px]" style={{ color: palette.titleColor }}>
               {formatDisplayDate(date, i18n.language)}
@@ -220,114 +266,119 @@ export function TodayTodoTile() {
           </div>
         </header>
 
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-2 scrollbar-hidden">
-          {day?.daily.length ? (
+        <div
+          className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-1 scrollbar-hidden"
+          data-todo-scroll
+        >
+          {dailyReorder.items.length ? (
             <section>
               <h2
-                className="mb-1 text-[10px] font-medium tracking-wide"
+                className="mb-0.5 text-[9px] font-medium tracking-wide"
                 style={{ color: palette.titleColor }}
               >
                 {t("todos.dailyTitle")}
               </h2>
-              <div className="space-y-1">
-                {day.daily.map((item) => (
-                  <label
+              <div className="space-y-0.5" data-todo-list="daily">
+                {dailyReorder.items.map(({ item }) => (
+                  <TodoCheckRow
                     key={item.todo.id}
-                    className="flex items-start gap-2 rounded-md px-1 py-1 hover:bg-black/5"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={item.completed}
-                      disabled={busyId === item.todo.id}
-                      onChange={() =>
-                        void run(item.todo.id, () =>
-                          setDailyTodoCompleted(item.todo.id, date, !item.completed),
-                        )
-                      }
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-bamboo"
-                    />
-                    <span
-                      className={`break-words leading-relaxed ${item.completed ? "line-through opacity-55" : ""}`}
-                      style={{ fontSize: `${surfaceFontSize}px` }}
-                    >
-                      {item.title}
-                    </span>
-                  </label>
+                    title={item.title}
+                    kind="daily"
+                    id={item.todo.id}
+                    date={date}
+                    checked={item.completed}
+                    missed={item.missed}
+                    compact
+                    fontSize={surfaceFontSize}
+                    disabled={busyId === item.todo.id}
+                    dragProps={dailyReorder.getDragProps(item.todo.id)}
+                    dropIndicator={dailyReorder.getDropIndicator(item.todo.id)}
+                    onToggle={() => {
+                      if (dailyReorder.shouldSuppressClick()) return;
+                      void run(item.todo.id, () =>
+                        setDailyTodoCompleted(item.todo.id, date, !item.completed),
+                      );
+                    }}
+                  />
                 ))}
               </div>
             </section>
           ) : null}
 
-          {day?.temporary.length ? (
+          {temporaryReorder.items.length ? (
             <section>
               <h2
-                className="mb-1 text-[10px] font-medium tracking-wide"
+                className="mb-0.5 text-[9px] font-medium tracking-wide"
                 style={{ color: palette.titleColor }}
               >
                 {t("todos.temporaryTitle")}
               </h2>
-              <div className="space-y-1">
-                {day.temporary.map((item) => (
-                  <div
+              <div className="space-y-0.5" data-todo-list="temporary">
+                {temporaryReorder.items.map(({ item }) => (
+                  <TodoCheckRow
                     key={item.todo.id}
-                    className="group flex items-start gap-2 rounded-md px-1 py-1 hover:bg-black/5"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={item.status === "completed"}
-                      disabled={busyId === item.todo.id || item.status === "cancelled"}
-                      onChange={() =>
-                        void run(item.todo.id, () =>
-                          setTemporaryTodoStatus(
-                            item.todo.id,
-                            item.status === "completed" ? "pending" : "completed",
-                          ),
-                        )
-                      }
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-bamboo"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div
-                        className={`break-words leading-relaxed ${item.status === "completed" || item.status === "cancelled" ? "line-through opacity-55" : ""}`}
-                        style={{ fontSize: `${surfaceFontSize}px` }}
-                      >
-                        {item.title}
-                      </div>
-                      {item.rolledDays > 0 && item.status === "pending" && (
-                        <div className="mt-0.5 text-[9px] opacity-60">
-                          {t("todos.rolledFrom", { date: formatShortDate(item.todo.createdDate) })}
-                        </div>
-                      )}
-                    </div>
-                    {item.status !== "cancelled" && (
-                      <button
-                        type="button"
-                        title={t("todos.cancelTemporary")}
-                        aria-label={t("todos.cancelTemporary")}
-                        onMouseDown={(event) => event.stopPropagation()}
-                        onClick={() =>
-                          void run(item.todo.id, () =>
-                            setTemporaryTodoStatus(item.todo.id, "cancelled"),
-                          )
-                        }
-                        className="shrink-0 opacity-0 transition-opacity hover:text-red-400 group-hover:opacity-60"
-                        style={{ color: palette.contentColor }}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </div>
+                    title={item.title}
+                    kind="temporary"
+                    id={item.todo.id}
+                    date={date}
+                    checked={item.status === "completed"}
+                    missed={item.status === "missed"}
+                    cancelled={item.status === "cancelled"}
+                    compact
+                    fontSize={surfaceFontSize}
+                    disabled={busyId === item.todo.id || item.status === "cancelled"}
+                    dragProps={temporaryReorder.getDragProps(item.todo.id)}
+                    dropIndicator={temporaryReorder.getDropIndicator(item.todo.id)}
+                    meta={
+                      item.rolledDays > 0 &&
+                      (item.status === "pending" || item.status === "missed") ? (
+                        <span className="opacity-60">
+                          {t("todos.rolledFrom", {
+                            date: formatShortDate(item.todo.createdDate),
+                          })}
+                        </span>
+                      ) : undefined
+                    }
+                    actions={
+                      item.status !== "cancelled" ? (
+                        <button
+                          type="button"
+                          title={t("todos.cancelTemporary")}
+                          aria-label={t("todos.cancelTemporary")}
+                          onMouseDown={(event) => event.stopPropagation()}
+                          onClick={() =>
+                            void run(item.todo.id, () =>
+                              setTemporaryTodoStatus(item.todo.id, "cancelled"),
+                            )
+                          }
+                          className="shrink-0 px-1 text-[14px] leading-none opacity-0 transition-opacity hover:text-red-400 group-hover:opacity-60"
+                          style={{ color: palette.contentColor }}
+                        >
+                          ×
+                        </button>
+                      ) : undefined
+                    }
+                    onToggle={() => {
+                      if (temporaryReorder.shouldSuppressClick()) return;
+                      void run(item.todo.id, () =>
+                        setTemporaryTodoStatus(
+                          item.todo.id,
+                          item.status === "completed" ? "pending" : "completed",
+                        ),
+                      );
+                    }}
+                  />
                 ))}
               </div>
             </section>
           ) : null}
 
-          {!day?.daily.length && !day?.temporary.length && (
-            <p className="py-6 text-center text-[11px] opacity-55">{t("todos.emptyTemporary")}</p>
+          {!dailyReorder.items.length && !temporaryReorder.items.length && (
+            <p className="py-3 text-center text-[11px] opacity-55">{t("todos.emptyTemporary")}</p>
           )}
         </div>
 
-        <div className="border-t border-current/10 p-2">
+        <div className="border-t border-current/10 p-1.5">
           <input
             value={quickTitle}
             onChange={(event) => setQuickTitle(event.target.value)}
@@ -335,7 +386,7 @@ export function TodayTodoTile() {
               if (event.key === "Enter") void handleQuickAdd();
             }}
             placeholder={t("notepad.quickTodo.placeholder")}
-            className="w-full rounded-md bg-black/5 px-2 py-1.5 text-[11px] placeholder:opacity-45"
+            className="w-full rounded-md bg-black/5 px-2 py-1 text-[11px] placeholder:opacity-45"
             style={{ color: palette.contentColor, fontSize: `${surfaceFontSize}px` }}
           />
         </div>

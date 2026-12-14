@@ -67,8 +67,9 @@
     "todosCorrupt": "无法读取 todos.json，已尝试备份损坏文件",
     "todoTitleEmpty": "Todo 标题不能为空",
     "todoNotFound": "找不到该 Todo，或它今日不在生效范围",
-    "temporaryNotDeletable": "只能删除今天创建且尚未完成的临时 Todo",
-    "invalidTemporaryStatus": "临时 Todo 状态无效"
+    "temporaryNotDeletable": "只能删除今天创建且仍有效的临时 Todo",
+    "invalidTemporaryStatus": "临时 Todo 状态无效",
+    "invalidTodoOrder": "Todo 排序无效"
   },
   "heatmap": {
     "title": "日历热力图",
@@ -86,11 +87,13 @@
     "completedTemporary": "临时完成",
     "incompleteDaily": "每日未完成",
     "incompleteTemporary": "临时未完成（已顺延）",
+    "missedDaily": "每日未做成",
+    "missedTemporary": "临时未做成",
     "cancelledTemporary": "临时已放弃",
     "hasJournal": "有随记",
     "noJournal": "无随记",
     "empty": "这一天没有 Todo 记录",
-    "tooltip": "{{date}} · 完成 {{completed}} · 未完成 {{incomplete}} · 放弃 {{cancelled}} · {{journal}}",
+    "tooltip": "{{date}} · 完成 {{completed}} · 未完成 {{incomplete}} · 未做成 {{missed}} · 放弃 {{cancelled}} · {{journal}}",
     "openToday": "前往今日"
   },
   "journal": {
@@ -382,6 +385,9 @@
     "rolledFrom": "顺延自 {{date}}",
     "rolledDays": "已顺延 {{count}} 天",
     "completedToday": "今天完成",
+    "missedToday": "今日未做成",
+    "markMissed": "打叉（今日未做成）",
+    "restoreMissed": "取消打叉（恢复待办）",
     "cancelledToday": "今天已放弃",
     "complete": "完成",
     "uncomplete": "取消完成",

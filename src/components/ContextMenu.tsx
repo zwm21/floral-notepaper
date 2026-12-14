@@ -8,12 +8,22 @@ import { requestSurfaceAction } from "../features/windows/surfaceActions";
 import { openMainToday } from "../features/windows/api";
 import { getTileContextMenuItems } from "../features/windows/tileContextMenu";
 import { POPUP_VIEWPORT_MARGIN, useViewportPopupPosition } from "./popupPosition";
+import { showToast } from "./Toast";
+import { getErrorMessage } from "../features/notes/api";
+import { setDailyTodoMissed, setTemporaryTodoStatus } from "../features/todos/api";
+import type { TodoKind } from "../features/todos/types";
+import {
+  buildTodoContextActions,
+  type TodoContextTarget,
+  type TodoRowStatus,
+} from "../features/todos/todoState";
 
 interface MenuState {
   x: number;
   y: number;
   hasSelection: boolean;
-  type: "edit" | "tile" | "todayTodoTile";
+  type: "edit" | "tile" | "todayTodoTile" | "todo";
+  todo?: TodoContextTarget & { inTodayTile: boolean };
 }
 
 const textareaSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
@@ -50,14 +60,29 @@ export function ContextMenuProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     function handleContextMenu(event: MouseEvent) {
       const target = event.target as HTMLElement;
-      const isEditable =
-        target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.isContentEditable;
+      const isTextInput =
+        target instanceof HTMLInputElement &&
+        !["checkbox", "button", "submit", "reset", "radio"].includes(target.type);
+      const isEditable = target.tagName === "TEXTAREA" || isTextInput || target.isContentEditable;
       const todayTileTarget = target.closest<HTMLElement>('[data-context-menu="today-todo-tile"]');
       const tileTarget =
         target.closest<HTMLElement>('[data-context-menu="tile"]') ?? todayTileTarget;
+      const todoTarget = target.closest<HTMLElement>("[data-todo-row]");
+      const todoKind = todoTarget?.dataset.todoKind as TodoKind | undefined;
+      const todoStatus = todoTarget?.dataset.todoStatus as TodoRowStatus | undefined;
+      const todoId = todoTarget?.dataset.todoId;
+      const todoDate = todoTarget?.dataset.todoDate;
+      const todo: TodoContextTarget | null =
+        todoTarget &&
+        (todoKind === "daily" || todoKind === "temporary") &&
+        todoStatus &&
+        todoId &&
+        todoDate
+          ? { kind: todoKind, id: todoId, status: todoStatus, date: todoDate }
+          : null;
       const surfaceTarget = isEditable ? null : tileTarget;
 
-      if (!isEditable && !surfaceTarget) {
+      if (!isEditable && !surfaceTarget && !todo) {
         event.preventDefault();
         return;
       }
@@ -66,6 +91,18 @@ export function ContextMenuProvider({ children }: { children: React.ReactNode })
 
       if (surfaceTarget && event.ctrlKey && tileCtrlCloseRef.current) {
         requestSurfaceAction("close");
+        return;
+      }
+      if (todo) {
+        editableTargetRef.current = null;
+        setMenuClosing(false);
+        setMenu({
+          x: event.clientX,
+          y: event.clientY,
+          hasSelection: false,
+          type: "todo",
+          todo: { ...todo, inTodayTile: Boolean(todayTileTarget) },
+        });
         return;
       }
       let selection = window.getSelection()?.toString() || "";
@@ -178,61 +215,105 @@ export function ContextMenuProvider({ children }: { children: React.ReactNode })
     dismissMenu();
   };
 
+  const runTodoMissAction = async (todo: TodoContextTarget) => {
+    dismissMenu();
+    try {
+      if (todo.kind === "daily") {
+        await setDailyTodoMissed(todo.id, todo.date, todo.status !== "missed");
+      } else {
+        await setTemporaryTodoStatus(todo.id, todo.status === "missed" ? "pending" : "missed");
+      }
+    } catch (error) {
+      showToast(getErrorMessage(error));
+    }
+  };
+
   const items = useMemo(
     () =>
       menu
-        ? menu.type === "todayTodoTile"
-          ? [
-              {
-                label: t("heatmap.openToday", { defaultValue: "前往今日" }),
+        ? menu.type === "todo" && menu.todo
+          ? buildTodoContextActions(menu.todo.status, menu.todo.inTodayTile).map((action) => {
+              if (action === "separator") return { separator: true as const };
+              if (action === "openToday") {
+                return {
+                  label: t("heatmap.openToday"),
+                  shortcut: "",
+                  action: () => {
+                    dismissMenu();
+                    void openMainToday().catch(() => undefined);
+                  },
+                  disabled: false,
+                };
+              }
+              if (action === "unpin") {
+                return {
+                  label: t("contextMenu.tile.close"),
+                  shortcut: "",
+                  action: () => runSurfaceAction("close"),
+                  disabled: false,
+                };
+              }
+              return {
+                label:
+                  action === "restoreMissed" ? t("todos.restoreMissed") : t("todos.markMissed"),
                 shortcut: "",
-                action: () => {
-                  dismissMenu();
-                  void openMainToday().catch(() => undefined);
-                },
+                action: () => runTodoMissAction(menu.todo!),
                 disabled: false,
-              },
-              {
-                label: t("contextMenu.tile.close", { defaultValue: "取消钉屏" }),
-                shortcut: "",
-                action: () => runSurfaceAction("close"),
-                disabled: false,
-              },
-            ]
-          : menu.type === "tile"
-            ? tileContextMenuItems.map((item) => ({
-                ...item,
-                shortcut: "",
-                action: () => runSurfaceAction(item.action),
-                disabled: false,
-              }))
-            : [
+                tone: action === "restoreMissed" ? ("normal" as const) : ("danger" as const),
+              };
+            })
+          : menu.type === "todayTodoTile"
+            ? [
                 {
-                  label: t("contextMenu.edit.cut", { defaultValue: "剪切" }),
-                  shortcut: "Ctrl+X",
-                  action: () => runCommand("cut"),
-                  disabled: !menu.hasSelection,
-                },
-                {
-                  label: t("contextMenu.edit.copy", { defaultValue: "复制" }),
-                  shortcut: "Ctrl+C",
-                  action: () => runCommand("copy"),
-                  disabled: !menu.hasSelection,
-                },
-                {
-                  label: t("contextMenu.edit.paste", { defaultValue: "粘贴" }),
-                  shortcut: "Ctrl+V",
-                  action: () => runCommand("paste"),
+                  label: t("heatmap.openToday", { defaultValue: "前往今日" }),
+                  shortcut: "",
+                  action: () => {
+                    dismissMenu();
+                    void openMainToday().catch(() => undefined);
+                  },
                   disabled: false,
                 },
-                { separator: true as const },
                 {
-                  label: t("contextMenu.edit.selectAll", { defaultValue: "全选" }),
-                  shortcut: "Ctrl+A",
-                  action: () => runCommand("selectAll"),
+                  label: t("contextMenu.tile.close", { defaultValue: "取消钉屏" }),
+                  shortcut: "",
+                  action: () => runSurfaceAction("close"),
                   disabled: false,
                 },
               ]
+            : menu.type === "tile"
+              ? tileContextMenuItems.map((item) => ({
+                  ...item,
+                  shortcut: "",
+                  action: () => runSurfaceAction(item.action),
+                  disabled: false,
+                }))
+              : [
+                  {
+                    label: t("contextMenu.edit.cut", { defaultValue: "剪切" }),
+                    shortcut: "Ctrl+X",
+                    action: () => runCommand("cut"),
+                    disabled: !menu.hasSelection,
+                  },
+                  {
+                    label: t("contextMenu.edit.copy", { defaultValue: "复制" }),
+                    shortcut: "Ctrl+C",
+                    action: () => runCommand("copy"),
+                    disabled: !menu.hasSelection,
+                  },
+                  {
+                    label: t("contextMenu.edit.paste", { defaultValue: "粘贴" }),
+                    shortcut: "Ctrl+V",
+                    action: () => runCommand("paste"),
+                    disabled: false,
+                  },
+                  { separator: true as const },
+                  {
+                    label: t("contextMenu.edit.selectAll", { defaultValue: "全选" }),
+                    shortcut: "Ctrl+A",
+                    action: () => runCommand("selectAll"),
+                    disabled: false,
+                  },
+                ]
         : [],
     [menu, runCommand, t, tileContextMenuItems, dismissMenu],
   );
