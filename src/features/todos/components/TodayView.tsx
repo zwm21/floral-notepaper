@@ -129,7 +129,10 @@ export function TodayView({ date }: TodayViewProps) {
   });
 
   return (
-    <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_320px] gap-4 overflow-y-auto p-5 max-[1100px]:grid-cols-1">
+    <div
+      className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_320px] gap-4 overflow-y-auto p-5 max-[1100px]:grid-cols-1"
+      data-todo-scroll
+    >
       <section className="flex min-w-0 flex-col gap-4">
         <header className="rounded-xl border border-paper-deep/40 bg-paper/55 px-5 py-4 backdrop-blur-[1px]">
           <div>
