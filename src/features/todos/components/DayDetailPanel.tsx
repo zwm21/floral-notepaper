@@ -156,7 +156,7 @@ export function DayDetailPanel({
         )}
       </div>
 
-      {!readOnly && onOpenToday && (
+      {readOnly && onOpenToday && (
         <div className="border-t border-paper-deep/30 p-3">
           <button
             type="button"

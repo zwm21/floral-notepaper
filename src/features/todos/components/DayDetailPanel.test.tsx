@@ -49,10 +49,10 @@ describe("DayDetailPanel", () => {
     );
     expect(html).toContain("历史只读");
     expect(html).toContain('disabled=""');
-    expect(html).not.toContain("前往今日");
+    expect(html).toContain("前往今日");
   });
 
-  it("offers a jump back to today for the current date", () => {
+  it("does not offer a jump back to today for the current date", () => {
     const html = renderToStaticMarkup(
       <DayDetailPanel
         date="2024-03-01"
@@ -64,6 +64,6 @@ describe("DayDetailPanel", () => {
       />,
     );
     expect(html).not.toContain("历史只读");
-    expect(html).toContain("前往今日");
+    expect(html).not.toContain("前往今日");
   });
 });

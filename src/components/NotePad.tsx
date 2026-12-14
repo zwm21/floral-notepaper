@@ -553,6 +553,7 @@ export function NotePad({
         setNotes([]);
         setMode("new");
         setStatus("empty");
+        setPadTab("note");
         setIsExiting(false);
       })
       .catch((error) => {

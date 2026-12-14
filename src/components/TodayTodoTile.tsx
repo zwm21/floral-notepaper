@@ -19,6 +19,10 @@ import {
   startCurrentWindowDrag,
 } from "../features/windows/controls";
 import { openMainToday } from "../features/windows/api";
+import {
+  NOTE_SURFACE_ACTION_EVENT,
+  surfaceActionFromEvent,
+} from "../features/windows/surfaceActions";
 import { getErrorMessage } from "../features/notes/api";
 import {
   createTemporaryTodo,
@@ -97,6 +101,16 @@ export function TodayTodoTile() {
     void showCurrentWindow()
       .then(() => getCurrentWindow().setFocus())
       .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    function handleSurfaceAction(event: Event) {
+      if (surfaceActionFromEvent(event) === "close") {
+        void closeCurrentWindow().catch((error) => showToast(getErrorMessage(error)));
+      }
+    }
+    window.addEventListener(NOTE_SURFACE_ACTION_EVENT, handleSurfaceAction);
+    return () => window.removeEventListener(NOTE_SURFACE_ACTION_EVENT, handleSurfaceAction);
   }, []);
 
   const run = useCallback(

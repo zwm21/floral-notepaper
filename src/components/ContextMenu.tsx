@@ -186,7 +186,10 @@ export function ContextMenuProvider({ children }: { children: React.ReactNode })
               {
                 label: t("heatmap.openToday", { defaultValue: "前往今日" }),
                 shortcut: "",
-                action: () => void openMainToday().catch(() => undefined),
+                action: () => {
+                  dismissMenu();
+                  void openMainToday().catch(() => undefined);
+                },
                 disabled: false,
               },
               {
@@ -231,7 +234,7 @@ export function ContextMenuProvider({ children }: { children: React.ReactNode })
                 },
               ]
         : [],
-    [menu, runCommand, t, tileContextMenuItems],
+    [menu, runCommand, t, tileContextMenuItems, dismissMenu],
   );
 
   return (

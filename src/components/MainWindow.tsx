@@ -565,7 +565,6 @@ export function MainWindow({
     : settingsOpen && settingsConfig
       ? "settings"
       : null;
-  const sidePanelExpanded = visibleSidePanel !== null;
 
   const filteredNotes = useMemo(() => filterNotes(notes, searchQuery), [notes, searchQuery]);
 
@@ -680,6 +679,7 @@ export function MainWindow({
         setSaveState("saved");
         setNoteTransitionKey((k) => k + 1);
         externalFileMtimeRef.current = mtime;
+        setMainTab("notes");
       } catch (error) {
         showToast(getErrorMessage(error));
       }
@@ -864,6 +864,7 @@ export function MainWindow({
 
   useEffect(() => {
     const unlisten = listen<string>("open-note", (event) => {
+      setMainTab("notes");
       void loadNote(event.payload);
     });
     return () => {
@@ -1511,7 +1512,7 @@ export function MainWindow({
 
   const handleOpenNotepad = async () => {
     try {
-      await openNotepadWindow();
+      await openNotepadWindow(undefined, undefined, mainTab === "notes" ? "note" : "todo");
     } catch (error) {
       showToast(getErrorMessage(error));
     }
@@ -1844,7 +1845,11 @@ export function MainWindow({
             <button
               onClick={() => void handleOpenNotepad()}
               className="w-10 h-11 flex items-center justify-center text-ink-ghost hover:text-bamboo hover:bg-bamboo-mist/50 transition-all cursor-pointer"
-              title={t("main.window.quickNotepad", { defaultValue: "快捷便签" })}
+              title={
+                mainTab === "notes"
+                  ? t("main.window.quickNotepad", { defaultValue: "快捷便签" })
+                  : t("notepad.quickTodo.title", { defaultValue: "快速 Todo" })
+              }
             >
               <svg
                 width="14"
@@ -2018,7 +2023,9 @@ export function MainWindow({
                     type="text"
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
-                    placeholder={t("main.sidebar.searchPlaceholder", { defaultValue: "搜索笔记…" })}
+                    placeholder={t("main.sidebar.searchPlaceholder", {
+                      defaultValue: "搜索笔记…",
+                    })}
                     className="flex-1 text-[12px] font-body text-ink placeholder:text-ink-ghost/60 bg-transparent"
                   />
                   {searchQuery && (
@@ -2928,54 +2935,6 @@ export function MainWindow({
               </div>
             </div>
           </div>
-          {settingsConfig && settingsOpen && settingsOverlay && (
-            <div className="absolute inset-0 z-20" onClick={handleCloseSettings} />
-          )}
-          <div
-            className={`relative shrink-0 overflow-hidden h-full transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              sidePanelExpanded || mountedSidePanel ? "border-l border-paper-deep/20" : "border-l-0"
-            } ${
-              settingsOverlay
-                ? `absolute right-0 top-0 bottom-0 z-30 ${visibleSidePanel ? "w-[360px] shadow-xl" : "w-0"}`
-                : `${sidePanelExpanded ? "w-[360px]" : "w-0"}`
-            }`}
-          >
-            <div
-              className={`absolute inset-0 w-[360px] h-full transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                mountedSidePanel === "about"
-                  ? sidePanelContentVisible && visibleSidePanel === "about"
-                    ? "translate-x-0 opacity-100"
-                    : "pointer-events-none translate-x-4 opacity-0"
-                  : "pointer-events-none translate-x-4 opacity-0"
-              }`}
-            >
-              {mountedSidePanel === "about" ? (
-                <Suspense fallback={null}>
-                  <AboutPanel onClose={handleCloseAbout} />
-                </Suspense>
-              ) : null}
-            </div>
-            <div
-              className={`absolute inset-0 w-[360px] h-full transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                mountedSidePanel === "settings"
-                  ? sidePanelContentVisible && visibleSidePanel === "settings"
-                    ? "translate-x-0 opacity-100"
-                    : "pointer-events-none translate-x-4 opacity-0"
-                  : "pointer-events-none translate-x-4 opacity-0"
-              }`}
-            >
-              {mountedSidePanel === "settings" && settingsConfig ? (
-                <Suspense fallback={null}>
-                  <SettingsPanel
-                    config={settingsConfig}
-                    onChange={handleSettingsChange}
-                    onMigrateDataDir={() => void handleMigrateDataDir()}
-                    onClose={handleCloseSettings}
-                  />
-                </Suspense>
-              ) : null}
-            </div>
-          </div>
         </div>
         <div
           className="relative z-10 min-h-0 flex-1"
@@ -2988,6 +2947,50 @@ export function MainWindow({
             <HeatmapView />
           </div>
         )}
+        {settingsConfig && settingsOpen && settingsOverlay && (
+          <div className="absolute inset-0 z-20" onClick={handleCloseSettings} />
+        )}
+        <div
+          className={`absolute right-0 top-0 bottom-0 z-30 overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            visibleSidePanel ? "w-[360px] shadow-xl" : "w-0"
+          }`}
+        >
+          <div
+            className={`absolute inset-0 w-[360px] h-full transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              mountedSidePanel === "about"
+                ? sidePanelContentVisible && visibleSidePanel === "about"
+                  ? "translate-x-0 opacity-100"
+                  : "pointer-events-none translate-x-4 opacity-0"
+                : "pointer-events-none translate-x-4 opacity-0"
+            }`}
+          >
+            {mountedSidePanel === "about" ? (
+              <Suspense fallback={null}>
+                <AboutPanel onClose={handleCloseAbout} />
+              </Suspense>
+            ) : null}
+          </div>
+          <div
+            className={`absolute inset-0 w-[360px] h-full transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              mountedSidePanel === "settings"
+                ? sidePanelContentVisible && visibleSidePanel === "settings"
+                  ? "translate-x-0 opacity-100"
+                  : "pointer-events-none translate-x-4 opacity-0"
+                : "pointer-events-none translate-x-4 opacity-0"
+            }`}
+          >
+            {mountedSidePanel === "settings" && settingsConfig ? (
+              <Suspense fallback={null}>
+                <SettingsPanel
+                  config={settingsConfig}
+                  onChange={handleSettingsChange}
+                  onMigrateDataDir={() => void handleMigrateDataDir()}
+                  onClose={handleCloseSettings}
+                />
+              </Suspense>
+            ) : null}
+          </div>
+        </div>
       </div>
       {noteMenu && noteMenuTarget && (
         <div

@@ -213,9 +213,9 @@ pub fn temporary_status_on(todo: &TemporaryTodo, date: NaiveDate) -> Option<Temp
 pub fn heatmap_level(completed_count: usize) -> u8 {
     match completed_count {
         0 => 0,
-        1..=2 => 1,
-        3..=5 => 2,
-        6..=9 => 3,
+        1 => 1,
+        2..=3 => 2,
+        4..=6 => 3,
         _ => 4,
     }
 }
@@ -576,12 +576,11 @@ mod tests {
     fn heatmap_counts_and_levels_are_monotonic() {
         assert_eq!(heatmap_level(0), 0);
         assert_eq!(heatmap_level(1), 1);
-        assert_eq!(heatmap_level(2), 1);
+        assert_eq!(heatmap_level(2), 2);
         assert_eq!(heatmap_level(3), 2);
-        assert_eq!(heatmap_level(5), 2);
+        assert_eq!(heatmap_level(4), 3);
         assert_eq!(heatmap_level(6), 3);
-        assert_eq!(heatmap_level(9), 3);
-        assert_eq!(heatmap_level(10), 4);
+        assert_eq!(heatmap_level(7), 4);
         assert_eq!(heatmap_level(100), 4);
 
         let file = TodoFile {
@@ -609,7 +608,7 @@ mod tests {
         assert_eq!(day.incomplete_temporary, 1);
         assert_eq!(day.cancelled_temporary, 1);
         assert_eq!(day.completed_count, 2);
-        assert_eq!(day.level, 1);
+        assert_eq!(day.level, 2);
         assert!(day.has_journal);
     }
 

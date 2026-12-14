@@ -12,6 +12,7 @@ import { useHeatmap } from "../useHeatmap";
 import { useLocalDate } from "../useLocalDate";
 import { useTodayTodos } from "../useTodayTodos";
 import { DayDetailPanel } from "./DayDetailPanel";
+import { openMainToday } from "../../windows/api";
 
 export function HeatmapView() {
   const { t, i18n } = useTranslation();
@@ -209,8 +210,7 @@ export function HeatmapView() {
             selectedDate === today
               ? undefined
               : () => {
-                  setSelectedDate(today);
-                  setYear(yearFromDateKey(today));
+                  void openMainToday().catch(() => undefined);
                 }
           }
         />
