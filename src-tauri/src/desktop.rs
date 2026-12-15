@@ -2228,7 +2228,8 @@ fn open_or_focus_window(
         .always_on_top(opts.always_on_top)
         .shadow(opts.shadow)
         .skip_taskbar(opts.skip_taskbar)
-        .visible(false);
+        .visible(false)
+        .focused(false);
 
     let window = builder.build()?;
 
