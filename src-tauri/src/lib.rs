@@ -499,24 +499,29 @@ async fn toggle_tile_window(
 }
 
 #[tauri::command]
-async fn open_today_todo_tile(
+fn open_today_todo_tile(
     app: AppHandle,
     bounds: Option<desktop::WindowBounds>,
 ) -> Result<String, AppError> {
-    desktop::open_today_todo_tile(app, bounds).await
+    desktop::open_today_todo_tile(app, bounds)
 }
 
 #[tauri::command]
-async fn toggle_today_todo_tile(
+fn toggle_today_todo_tile(
     app: AppHandle,
     bounds: Option<desktop::WindowBounds>,
 ) -> Result<bool, AppError> {
-    desktop::toggle_today_todo_tile(app, bounds).await
+    desktop::toggle_today_todo_tile(app, bounds)
 }
 
 #[tauri::command]
 fn today_todo_tile_is_open(app: AppHandle) -> bool {
     desktop::today_todo_tile_is_open(&app)
+}
+
+#[tauri::command]
+fn show_today_todo_tile_from_frontend(app: AppHandle, focus: bool) -> Result<(), AppError> {
+    desktop::show_today_todo_tile_from_frontend(&app, focus)
 }
 
 #[tauri::command]
@@ -673,6 +678,7 @@ pub fn run() {
             open_today_todo_tile,
             toggle_today_todo_tile,
             today_todo_tile_is_open,
+            show_today_todo_tile_from_frontend,
             open_main_today,
             notepad_ready,
             open_note_in_editor,

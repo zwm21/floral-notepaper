@@ -23,6 +23,17 @@ describe("window routes", () => {
       noteId: "note-1",
     });
     expect(routeFromSearch("?view=today-todo-tile")).toEqual({ view: "today-todo-tile" });
+    expect(routeFromSearch("?view=today-todo-tile&focus=0")).toEqual({
+      view: "today-todo-tile",
+      focus: false,
+    });
+    expect(routeFromSearch("?view=today-todo-tile&silent=1")).toEqual({
+      view: "today-todo-tile",
+      focus: false,
+    });
+    expect(routeFromSearch("?view=today-todo-tile&focus=1")).toEqual({
+      view: "today-todo-tile",
+    });
     expect(routeFromSearch("?view=unknown")).toEqual({ view: "main" });
   });
 
@@ -31,6 +42,7 @@ describe("window routes", () => {
     expect(buildNotepadUrl("abc 123")).toBe("index.html?view=notepad&noteId=abc+123");
     expect(buildTileUrl("note-1")).toBe("index.html?view=tile&noteId=note-1");
     expect(buildTodayTodoTileUrl()).toBe("index.html?view=today-todo-tile");
+    expect(buildTodayTodoTileUrl(false)).toBe("index.html?view=today-todo-tile&focus=0");
     expect(buildNotepadUrl(undefined, "todo")).toBe("index.html?view=notepad&intent=todo");
   });
 

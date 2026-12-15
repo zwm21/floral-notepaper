@@ -413,6 +413,7 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 const MAIN_WINDOW_LABEL: &str = "main";
 const TODAY_TODO_TILE_LABEL: &str = "tile-today-todo";
 const TODAY_TODO_TILE_URL: &str = "index.html?view=today-todo-tile";
+const TODAY_TODO_TILE_SILENT_URL: &str = "index.html?view=today-todo-tile&focus=0";
 const TRAY_ID: &str = "main-tray";
 const TRAY_SHOW_MAIN_ID: &str = "show-main";
 const TRAY_QUICK_NOTE_ID: &str = "quick-note";
@@ -523,6 +524,7 @@ struct WindowOpenOptions {
     shadow: bool,
     skip_taskbar: bool,
     bounds: Option<WindowBounds>,
+    focus_on_open: bool,
 }
 
 #[derive(Default)]
@@ -531,6 +533,8 @@ struct RuntimeState {
     windows_hidden: AtomicBool,
     hidden_window_labels: Mutex<Vec<String>>,
     shortcut_bindings: Mutex<ShortcutBindings>,
+    today_todo_tile_opening: AtomicBool,
+    today_todo_tile_suppress_show: AtomicBool,
 }
 
 #[derive(Clone, Default)]
@@ -642,6 +646,55 @@ impl RuntimeState {
 
     fn is_exiting(&self) -> bool {
         self.is_exiting.load(Ordering::SeqCst)
+    }
+
+    fn restore_hidden_window(&self, label: &str) {
+        let Ok(mut guard) = self.hidden_window_labels.lock() else {
+            return;
+        };
+        if let Some(index) = guard.iter().position(|hidden| hidden == label) {
+            guard.remove(index);
+        }
+        if guard.is_empty() {
+            self.windows_hidden.store(false, Ordering::SeqCst);
+        }
+    }
+
+    fn begin_today_todo_tile_opening(&self) {
+        self.today_todo_tile_suppress_show
+            .store(false, Ordering::SeqCst);
+        self.today_todo_tile_opening.store(true, Ordering::SeqCst);
+    }
+
+    fn finish_today_todo_tile_opening(&self) -> bool {
+        self.today_todo_tile_opening.swap(false, Ordering::SeqCst)
+    }
+
+    fn is_today_todo_tile_opening(&self) -> bool {
+        self.today_todo_tile_opening.load(Ordering::SeqCst)
+    }
+
+    fn mark_today_todo_tile_hidden(&self) {
+        if self.today_todo_tile_opening.swap(false, Ordering::SeqCst) {
+            self.today_todo_tile_suppress_show
+                .store(true, Ordering::SeqCst);
+        }
+    }
+
+    fn allow_today_todo_tile_show(&self) {
+        self.today_todo_tile_suppress_show
+            .store(false, Ordering::SeqCst);
+    }
+
+    fn take_today_todo_tile_suppress_show(&self) -> bool {
+        self.today_todo_tile_suppress_show
+            .swap(false, Ordering::SeqCst)
+    }
+
+    fn reset_today_todo_tile_runtime(&self) {
+        self.today_todo_tile_opening.store(false, Ordering::SeqCst);
+        self.today_todo_tile_suppress_show
+            .store(false, Ordering::SeqCst);
     }
 
     fn clear_hidden_windows(&self) {
@@ -779,7 +832,7 @@ fn configured_locale() -> Locale {
 fn build_tray_menu(app: &AppHandle, config: &AppConfig) -> Result<Menu<Wry>, Box<dyn Error>> {
     let locale = locale_from_config(config);
     let autostart = autostart_enabled(app, config.autostart);
-    let today_todo_tile = app.get_webview_window(TODAY_TODO_TILE_LABEL).is_some();
+    let today_todo_tile = today_todo_tile_is_open(app);
     let specs = tray_menu_specs(locale, config.close_to_tray, autostart, today_todo_tile);
 
     let show_main = MenuItem::with_id(app, specs[0].id, specs[0].label, true, None::<&str>)?;
@@ -982,8 +1035,14 @@ fn toggle_app_visibility(app: &AppHandle) {
 
     if let Some(labels) = state.take_hidden_window_labels() {
         let mut focus_target = None;
+        let mut today_todo_tile_shown = false;
         for label in &labels {
             if let Some(window) = app.get_webview_window(label) {
+                if label == TODAY_TODO_TILE_LABEL {
+                    set_webview_memory_usage_level(&window, false);
+                    state.allow_today_todo_tile_show();
+                    today_todo_tile_shown = true;
+                }
                 let _ = window.unminimize();
                 let _ = window.show();
                 if focus_target.is_none() || label == MAIN_WINDOW_LABEL {
@@ -997,6 +1056,9 @@ fn toggle_app_visibility(app: &AppHandle) {
                 let _ = window.set_focus();
             }
         }
+        if today_todo_tile_shown {
+            emit_today_todo_tile_state(app, true);
+        }
         return;
     }
 
@@ -1004,7 +1066,24 @@ fn toggle_app_visibility(app: &AppHandle) {
     for (label, window) in app.webview_windows() {
         if window.is_visible().unwrap_or(false) {
             labels.push(label.clone());
-            let _ = window.hide();
+            if label == TODAY_TODO_TILE_LABEL {
+                if let Err(error) = hide_today_todo_tile_window(app, &window) {
+                    eprintln!("failed to hide today todo tile from visibility toggle: {error}");
+                }
+            } else {
+                let _ = window.hide();
+            }
+        }
+    }
+
+    if current_today_todo_tile_state(app) == TodayTodoTileWindowState::Opening {
+        if let Some(window) = app.get_webview_window(TODAY_TODO_TILE_LABEL) {
+            labels.push(TODAY_TODO_TILE_LABEL.to_string());
+            if let Err(error) = hide_today_todo_tile_window(app, &window) {
+                eprintln!(
+                    "failed to cancel today todo tile opening from visibility toggle: {error}"
+                );
+            }
         }
     }
 
@@ -1061,14 +1140,14 @@ pub async fn toggle_tile_window(
     toggle_tile_window_now(&app, &note_id, bounds)
 }
 
-pub async fn open_today_todo_tile(
+pub fn open_today_todo_tile(
     app: AppHandle,
     bounds: Option<WindowBounds>,
 ) -> Result<String, AppError> {
     open_today_todo_tile_now(&app, bounds)
 }
 
-pub async fn toggle_today_todo_tile(
+pub fn toggle_today_todo_tile(
     app: AppHandle,
     bounds: Option<WindowBounds>,
 ) -> Result<bool, AppError> {
@@ -1076,7 +1155,78 @@ pub async fn toggle_today_todo_tile(
 }
 
 pub fn today_todo_tile_is_open(app: &AppHandle) -> bool {
-    app.get_webview_window(TODAY_TODO_TILE_LABEL).is_some()
+    app.get_webview_window(TODAY_TODO_TILE_LABEL)
+        .is_some_and(|window| window.is_visible().unwrap_or(false))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TodayTodoTileWindowState {
+    Missing,
+    Opening,
+    Hidden,
+    Visible,
+}
+
+fn today_todo_tile_window_state(
+    window_exists: bool,
+    window_visible: bool,
+    opening: bool,
+) -> TodayTodoTileWindowState {
+    match (window_exists, window_visible, opening) {
+        (false, _, _) => TodayTodoTileWindowState::Missing,
+        (true, true, _) => TodayTodoTileWindowState::Visible,
+        (true, false, true) => TodayTodoTileWindowState::Opening,
+        (true, false, false) => TodayTodoTileWindowState::Hidden,
+    }
+}
+
+fn current_today_todo_tile_state(app: &AppHandle) -> TodayTodoTileWindowState {
+    let window = app.get_webview_window(TODAY_TODO_TILE_LABEL);
+    let opening = app
+        .try_state::<RuntimeState>()
+        .is_some_and(|state| state.is_today_todo_tile_opening());
+    today_todo_tile_window_state(
+        window.is_some(),
+        window
+            .as_ref()
+            .is_some_and(|window| window.is_visible().unwrap_or(false)),
+        opening,
+    )
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TodayTodoTileToggleAction {
+    Hide,
+    Open,
+}
+
+fn today_todo_tile_toggle_action(state: TodayTodoTileWindowState) -> TodayTodoTileToggleAction {
+    match state {
+        TodayTodoTileWindowState::Visible | TodayTodoTileWindowState::Opening => {
+            TodayTodoTileToggleAction::Hide
+        }
+        TodayTodoTileWindowState::Missing | TodayTodoTileWindowState::Hidden => {
+            TodayTodoTileToggleAction::Open
+        }
+    }
+}
+
+fn today_todo_tile_restore_bounds(
+    explicit: Option<WindowBounds>,
+    state: TodayTodoTileWindowState,
+    saved: Option<WindowBounds>,
+) -> Option<WindowBounds> {
+    if state == TodayTodoTileWindowState::Visible {
+        explicit
+    } else {
+        explicit.or(saved)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TodayTodoTileOpenMode {
+    Interactive,
+    Silent,
 }
 
 pub fn open_main_today(app: &AppHandle) -> Result<(), AppError> {
@@ -1089,20 +1239,51 @@ fn open_today_todo_tile_now(
     app: &AppHandle,
     bounds: Option<WindowBounds>,
 ) -> Result<String, AppError> {
+    open_today_todo_tile_with_mode(app, bounds, TodayTodoTileOpenMode::Interactive)
+}
+
+fn open_today_todo_tile_silently(app: &AppHandle) -> Result<String, AppError> {
+    open_today_todo_tile_with_mode(app, None, TodayTodoTileOpenMode::Silent)
+}
+
+fn open_today_todo_tile_with_mode(
+    app: &AppHandle,
+    bounds: Option<WindowBounds>,
+    mode: TodayTodoTileOpenMode,
+) -> Result<String, AppError> {
+    let existing = app.get_webview_window(TODAY_TODO_TILE_LABEL);
+    let state = current_today_todo_tile_state(app);
+    if state == TodayTodoTileWindowState::Opening {
+        return Ok(TODAY_TODO_TILE_LABEL.to_string());
+    }
+
+    let saved_bounds = if state == TodayTodoTileWindowState::Visible {
+        None
+    } else {
+        load_config()
+            .ok()
+            .and_then(|config| config.today_todo_tile_bounds)
+    };
+    let restore_bounds = today_todo_tile_restore_bounds(bounds, state, saved_bounds);
+    if let Some(window) = &existing {
+        set_webview_memory_usage_level(window, false);
+        if !window.is_visible().unwrap_or(false) {
+            if let Some(runtime) = app.try_state::<RuntimeState>() {
+                runtime.restore_hidden_window(TODAY_TODO_TILE_LABEL);
+            }
+        }
+    }
+
     let locale = configured_locale();
-    let restore_bounds =
-        if bounds.is_some() || app.get_webview_window(TODAY_TODO_TILE_LABEL).is_some() {
-            bounds
-        } else {
-            load_config()
-                .ok()
-                .and_then(|config| config.today_todo_tile_bounds)
-        };
+    let url = match mode {
+        TodayTodoTileOpenMode::Interactive => TODAY_TODO_TILE_URL,
+        TodayTodoTileOpenMode::Silent => TODAY_TODO_TILE_SILENT_URL,
+    };
     let label = open_or_focus_window(
         app,
         TODAY_TODO_TILE_LABEL,
         WindowOpenOptions {
-            url: TODAY_TODO_TILE_URL.to_string(),
+            url: url.to_string(),
             title: locales::today_todo_tile_title(locale).to_string(),
             specs: notepad_window_specs(),
             decorations: false,
@@ -1110,24 +1291,101 @@ fn open_today_todo_tile_now(
             shadow: false,
             skip_taskbar: true,
             bounds: restore_bounds,
+            focus_on_open: mode == TodayTodoTileOpenMode::Interactive,
         },
     )?;
-    emit_today_todo_tile_state(app, true);
+
+    if let Some(runtime) = app.try_state::<RuntimeState>() {
+        if existing.is_none() {
+            runtime.begin_today_todo_tile_opening();
+        } else {
+            runtime.allow_today_todo_tile_show();
+        }
+    }
+    if existing.is_some() {
+        emit_today_todo_tile_state(app, true);
+    }
     Ok(label)
+}
+
+fn hide_today_todo_tile_window(
+    app: &AppHandle,
+    window: &tauri::WebviewWindow,
+) -> Result<(), AppError> {
+    cancel_pending_today_todo_tile_bounds_save();
+    save_today_todo_tile_bounds(window);
+    window.hide()?;
+    set_webview_memory_usage_level(window, true);
+    if let Some(runtime) = app.try_state::<RuntimeState>() {
+        runtime.mark_today_todo_tile_hidden();
+    }
+    emit_today_todo_tile_state(app, false);
+    Ok(())
 }
 
 fn toggle_today_todo_tile_now(
     app: &AppHandle,
     bounds: Option<WindowBounds>,
 ) -> Result<bool, AppError> {
-    if let Some(window) = app.get_webview_window(TODAY_TODO_TILE_LABEL) {
-        save_today_todo_tile_bounds(&window);
-        window.close()?;
-        emit_today_todo_tile_state(app, false);
-        return Ok(false);
+    match today_todo_tile_toggle_action(current_today_todo_tile_state(app)) {
+        TodayTodoTileToggleAction::Hide => {
+            if let Some(window) = app.get_webview_window(TODAY_TODO_TILE_LABEL) {
+                hide_today_todo_tile_window(app, &window)?;
+            }
+            Ok(false)
+        }
+        TodayTodoTileToggleAction::Open => {
+            open_today_todo_tile_now(app, bounds)?;
+            Ok(true)
+        }
     }
-    open_today_todo_tile_now(app, bounds)?;
-    Ok(true)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TodayTodoTileFrontendShowAction {
+    Show,
+    Hide,
+    Ignore,
+}
+
+fn today_todo_tile_frontend_show_action(
+    opening: bool,
+    suppressed: bool,
+) -> TodayTodoTileFrontendShowAction {
+    match (opening, suppressed) {
+        (true, _) => TodayTodoTileFrontendShowAction::Show,
+        (false, true) => TodayTodoTileFrontendShowAction::Hide,
+        (false, false) => TodayTodoTileFrontendShowAction::Ignore,
+    }
+}
+
+pub fn show_today_todo_tile_from_frontend(app: &AppHandle, focus: bool) -> Result<(), AppError> {
+    let Some(runtime) = app.try_state::<RuntimeState>() else {
+        return Ok(());
+    };
+
+    let action = today_todo_tile_frontend_show_action(
+        runtime.finish_today_todo_tile_opening(),
+        runtime.take_today_todo_tile_suppress_show(),
+    );
+    if action != TodayTodoTileFrontendShowAction::Show {
+        if action == TodayTodoTileFrontendShowAction::Hide {
+            if let Some(window) = app.get_webview_window(TODAY_TODO_TILE_LABEL) {
+                return hide_today_todo_tile_window(app, &window);
+            }
+        }
+        return Ok(());
+    }
+
+    let Some(window) = app.get_webview_window(TODAY_TODO_TILE_LABEL) else {
+        return Ok(());
+    };
+    window.show()?;
+    if focus {
+        window.set_focus()?;
+    }
+    emit_today_todo_tile_state(app, true);
+    Ok(())
 }
 
 fn emit_today_todo_tile_state(app: &AppHandle, pinned: bool) {
@@ -1156,6 +1414,21 @@ pub fn take_startup_file() -> Option<String> {
     STARTUP_FILE.lock().ok()?.take()
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StartupWindowAction {
+    ShowMain,
+    OpenTodayTodoTile,
+    KeepHidden,
+}
+
+fn startup_window_action(silent: bool, has_startup_file: bool) -> StartupWindowAction {
+    match (silent, has_startup_file) {
+        (false, _) => StartupWindowAction::ShowMain,
+        (true, false) => StartupWindowAction::OpenTodayTodoTile,
+        (true, true) => StartupWindowAction::KeepHidden,
+    }
+}
+
 pub fn setup_desktop(app: &mut App) -> Result<(), Box<dyn Error>> {
     app.manage(RuntimeState::default());
     app.manage(NotepadPool::default());
@@ -1166,14 +1439,30 @@ pub fn setup_desktop(app: &mut App) -> Result<(), Box<dyn Error>> {
     setup_tray(app)?;
     schedule_notepad_prewarm(app.handle());
 
-    if !std::env::args().any(|a| a == "--silent") {
-        if let Err(error) = show_main_window(app.handle()) {
-            eprintln!("failed to show main window on startup: {error}");
+    let args: Vec<String> = std::env::args().collect();
+    let silent = args.iter().any(|arg| arg == "--silent");
+    let startup_file = extract_file_arg(&args);
+
+    match startup_window_action(silent, startup_file.is_some()) {
+        StartupWindowAction::ShowMain => {
+            if let Err(error) = show_main_window(app.handle()) {
+                eprintln!("failed to show main window on startup: {error}");
+            }
         }
+        StartupWindowAction::OpenTodayTodoTile => {
+            let handle = app.handle().clone();
+            if let Err(error) = handle.clone().run_on_main_thread(move || {
+                if let Err(error) = open_today_todo_tile_silently(&handle) {
+                    eprintln!("failed to open today todo tile on silent startup: {error}");
+                }
+            }) {
+                eprintln!("failed to schedule today todo tile for silent startup: {error}");
+            }
+        }
+        StartupWindowAction::KeepHidden => {}
     }
 
-    let args: Vec<String> = std::env::args().collect();
-    if let Some(file_path) = extract_file_arg(&args) {
+    if let Some(file_path) = startup_file {
         if let Ok(mut guard) = STARTUP_FILE.lock() {
             *guard = Some(file_path);
         }
@@ -1194,6 +1483,9 @@ pub fn handle_window_event(window: &Window, event: &WindowEvent) {
                 .app_handle()
                 .emit("tile-window-closed", note_id.to_string());
             if window.label() == TODAY_TODO_TILE_LABEL {
+                if let Some(runtime) = window.app_handle().try_state::<RuntimeState>() {
+                    runtime.reset_today_todo_tile_runtime();
+                }
                 emit_today_todo_tile_state(window.app_handle(), false);
             }
         }
@@ -1283,8 +1575,8 @@ fn setup_tray(app: &mut App) -> Result<(), Box<dyn Error>> {
                 ..
             } = event
             {
-                if let Err(error) = show_main_window(tray.app_handle()) {
-                    eprintln!("failed to show main window from tray: {error}");
+                if let Err(error) = toggle_today_todo_tile_now(tray.app_handle(), None) {
+                    eprintln!("failed to toggle today todo tile from tray: {error}");
                 }
             }
         })
@@ -1366,6 +1658,7 @@ pub fn show_main_window(app: &AppHandle) -> Result<(), AppError> {
             shadow: true,
             skip_taskbar: false,
             bounds: None,
+            focus_on_open: true,
         },
     )?;
     if let Some(window) = app.get_webview_window(&label) {
@@ -1410,6 +1703,7 @@ fn open_notepad_window_now(
             shadow: false,
             skip_taskbar: true,
             bounds,
+            focus_on_open: true,
         },
     )
 }
@@ -1859,6 +2153,7 @@ fn open_tile_window_now(
             shadow: false,
             skip_taskbar: true,
             bounds,
+            focus_on_open: true,
         },
     )
 }
@@ -1893,7 +2188,9 @@ fn open_or_focus_window(
         window.set_shadow(opts.shadow)?;
         window.unminimize()?;
         window.show()?;
-        window.set_focus()?;
+        if opts.focus_on_open {
+            window.set_focus()?;
+        }
         return Ok(label.to_string());
     }
 
@@ -2508,6 +2805,169 @@ mod tests {
     }
 
     #[test]
+    fn chooses_startup_window_from_silent_flag_and_file_argument() {
+        assert_eq!(
+            startup_window_action(false, false),
+            StartupWindowAction::ShowMain
+        );
+        assert_eq!(
+            startup_window_action(false, true),
+            StartupWindowAction::ShowMain
+        );
+        assert_eq!(
+            startup_window_action(true, false),
+            StartupWindowAction::OpenTodayTodoTile
+        );
+        assert_eq!(
+            startup_window_action(true, true),
+            StartupWindowAction::KeepHidden
+        );
+
+        let args = vec![
+            "floral-notepaper.exe".to_string(),
+            "--silent".to_string(),
+            "D:\\notes\\today.md".to_string(),
+        ];
+        assert_eq!(
+            extract_file_arg(&args).as_deref(),
+            Some("D:\\notes\\today.md")
+        );
+    }
+
+    #[test]
+    fn classifies_today_todo_tile_visibility_including_initial_creation() {
+        assert_eq!(
+            today_todo_tile_window_state(false, false, false),
+            TodayTodoTileWindowState::Missing
+        );
+        assert_eq!(
+            today_todo_tile_window_state(false, false, true),
+            TodayTodoTileWindowState::Missing
+        );
+        assert_eq!(
+            today_todo_tile_window_state(true, false, false),
+            TodayTodoTileWindowState::Hidden
+        );
+        assert_eq!(
+            today_todo_tile_window_state(true, false, true),
+            TodayTodoTileWindowState::Opening
+        );
+        assert_eq!(
+            today_todo_tile_window_state(true, true, false),
+            TodayTodoTileWindowState::Visible
+        );
+        assert_eq!(
+            today_todo_tile_window_state(true, true, true),
+            TodayTodoTileWindowState::Visible
+        );
+    }
+
+    #[test]
+    fn toggles_creating_or_visible_today_todo_tile_to_hidden() {
+        assert_eq!(
+            today_todo_tile_toggle_action(TodayTodoTileWindowState::Opening),
+            TodayTodoTileToggleAction::Hide
+        );
+        assert_eq!(
+            today_todo_tile_toggle_action(TodayTodoTileWindowState::Visible),
+            TodayTodoTileToggleAction::Hide
+        );
+        assert_eq!(
+            today_todo_tile_toggle_action(TodayTodoTileWindowState::Hidden),
+            TodayTodoTileToggleAction::Open
+        );
+        assert_eq!(
+            today_todo_tile_toggle_action(TodayTodoTileWindowState::Missing),
+            TodayTodoTileToggleAction::Open
+        );
+    }
+
+    #[test]
+    fn restores_saved_today_todo_tile_bounds_for_hidden_windows() {
+        let saved = WindowBounds {
+            x: 120,
+            y: 80,
+            width: 260,
+            height: 260,
+        };
+        let explicit = WindowBounds {
+            x: 240,
+            y: 160,
+            width: 300,
+            height: 300,
+        };
+
+        assert_eq!(
+            today_todo_tile_restore_bounds(None, TodayTodoTileWindowState::Hidden, Some(saved)),
+            Some(saved)
+        );
+        assert_eq!(
+            today_todo_tile_restore_bounds(None, TodayTodoTileWindowState::Missing, Some(saved)),
+            Some(saved)
+        );
+        assert_eq!(
+            today_todo_tile_restore_bounds(None, TodayTodoTileWindowState::Visible, Some(saved)),
+            None
+        );
+        assert_eq!(
+            today_todo_tile_restore_bounds(
+                Some(explicit),
+                TodayTodoTileWindowState::Hidden,
+                Some(saved)
+            ),
+            Some(explicit)
+        );
+    }
+
+    #[test]
+    fn preserves_today_todo_tile_when_restoring_global_hidden_state() {
+        let state = RuntimeState::default();
+        state.hide_windows(vec![
+            MAIN_WINDOW_LABEL.to_string(),
+            TODAY_TODO_TILE_LABEL.to_string(),
+        ]);
+
+        state.restore_hidden_window(TODAY_TODO_TILE_LABEL);
+
+        assert_eq!(
+            state.take_hidden_window_labels(),
+            Some(vec![MAIN_WINDOW_LABEL.to_string()])
+        );
+    }
+
+    #[test]
+    fn suppresses_delayed_show_after_today_todo_tile_creation_is_cancelled() {
+        let state = RuntimeState::default();
+        state.begin_today_todo_tile_opening();
+        assert!(state.is_today_todo_tile_opening());
+
+        state.mark_today_todo_tile_hidden();
+        assert!(!state.is_today_todo_tile_opening());
+        assert!(state.take_today_todo_tile_suppress_show());
+        assert!(!state.take_today_todo_tile_suppress_show());
+
+        state.begin_today_todo_tile_opening();
+        assert!(state.finish_today_todo_tile_opening());
+        assert!(!state.finish_today_todo_tile_opening());
+    }
+
+    #[test]
+    fn decides_frontend_show_without_reopening_cancelled_today_todo_tile() {
+        assert_eq!(
+            today_todo_tile_frontend_show_action(true, false),
+            TodayTodoTileFrontendShowAction::Show
+        );
+        assert_eq!(
+            today_todo_tile_frontend_show_action(false, true),
+            TodayTodoTileFrontendShowAction::Hide
+        );
+        assert_eq!(
+            today_todo_tile_frontend_show_action(false, false),
+            TodayTodoTileFrontendShowAction::Ignore
+        );
+    }
+
+    #[test]
     fn notepad_pool_defers_activation_until_frontend_is_ready() {
         let pool = NotepadPool::default();
         assert!(!pool.dispatch_activation("notepad-1".into(), NotepadIntent::Todo));
@@ -2799,6 +3259,10 @@ mod tests {
         assert_eq!(tile_window_label("note-1"), "tile-note-1");
         assert_eq!(TODAY_TODO_TILE_LABEL, "tile-today-todo");
         assert_eq!(TODAY_TODO_TILE_URL, "index.html?view=today-todo-tile");
+        assert_eq!(
+            TODAY_TODO_TILE_SILENT_URL,
+            "index.html?view=today-todo-tile&focus=0"
+        );
     }
 
     #[test]

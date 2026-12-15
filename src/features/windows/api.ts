@@ -45,6 +45,10 @@ export function isTodayTodoTileOpen(): Promise<boolean> {
   return invoke("today_todo_tile_is_open");
 }
 
+export function showTodayTodoTile(focus: boolean): Promise<void> {
+  return invoke("show_today_todo_tile_from_frontend", { focus });
+}
+
 export function openMainToday(): Promise<void> {
   return invoke("open_main_today");
 }

@@ -83,7 +83,7 @@ function App() {
         ) : activeView === "notepad" ? (
           <NotePad initialNoteId={route.noteId} initialIntent={route.intent} />
         ) : activeView === "today-todo-tile" ? (
-          <TodayTodoTile />
+          <TodayTodoTile focusOnShow={route.focus !== false} />
         ) : (
           <TileShowcase noteId={route.noteId} />
         )}

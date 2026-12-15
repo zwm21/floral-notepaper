@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { showToast } from "./Toast";
 import { SurfaceResizeHandles } from "./SurfaceResizeHandles";
 import { TileSurface, useTilePalette } from "./TileSurface";
@@ -13,12 +12,8 @@ import {
   resolveTileColor,
 } from "../features/settings/tileColor";
 import type { TileColorMode } from "../features/settings/types";
-import {
-  closeCurrentWindow,
-  showCurrentWindow,
-  startCurrentWindowDrag,
-} from "../features/windows/controls";
-import { openMainToday } from "../features/windows/api";
+import { closeCurrentWindow, startCurrentWindowDrag } from "../features/windows/controls";
+import { openMainToday, showTodayTodoTile } from "../features/windows/api";
 import {
   NOTE_SURFACE_ACTION_EVENT,
   surfaceActionFromEvent,
@@ -42,7 +37,7 @@ import { useTodayTodos } from "../features/todos/useTodayTodos";
 import { useTodoPointerReorder } from "../features/todos/useTodoPointerReorder";
 import { TodoCheckRow } from "../features/todos/components/TodoCheckRow";
 
-export function TodayTodoTile() {
+export function TodayTodoTile({ focusOnShow = true }: { focusOnShow?: boolean }) {
   const { t, i18n } = useTranslation();
   const date = useLocalDate();
   const { day, refresh } = useTodayTodos(date);
@@ -107,10 +102,8 @@ export function TodayTodoTile() {
   useEffect(() => {
     if (shownRef.current) return;
     shownRef.current = true;
-    void showCurrentWindow()
-      .then(() => getCurrentWindow().setFocus())
-      .catch(() => undefined);
-  }, []);
+    void showTodayTodoTile(focusOnShow).catch(() => undefined);
+  }, [focusOnShow]);
 
   useEffect(() => {
     function handleSurfaceAction(event: Event) {

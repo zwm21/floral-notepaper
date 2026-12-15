@@ -7,6 +7,7 @@ import {
   openNotepadWindow,
   openTodayTodoTile,
   openTileWindow,
+  showTodayTodoTile,
   toggleTileWindow,
   toggleTodayTodoTile,
   type WindowBounds,
@@ -55,6 +56,7 @@ describe("window api", () => {
     await openTodayTodoTile();
     await expect(toggleTodayTodoTile()).resolves.toBe(true);
     await expect(isTodayTodoTileOpen()).resolves.toBe(true);
+    await showTodayTodoTile(true);
     await openMainToday();
     await notepadReady("notepad-1");
     await openNotepadWindow(undefined, undefined, "todo");
@@ -62,9 +64,12 @@ describe("window api", () => {
     expect(invoke).toHaveBeenNthCalledWith(1, "open_today_todo_tile", { bounds: null });
     expect(invoke).toHaveBeenNthCalledWith(2, "toggle_today_todo_tile", { bounds: null });
     expect(invoke).toHaveBeenNthCalledWith(3, "today_todo_tile_is_open");
-    expect(invoke).toHaveBeenNthCalledWith(4, "open_main_today");
-    expect(invoke).toHaveBeenNthCalledWith(5, "notepad_ready", { label: "notepad-1" });
-    expect(invoke).toHaveBeenNthCalledWith(6, "open_notepad_window", {
+    expect(invoke).toHaveBeenNthCalledWith(4, "show_today_todo_tile_from_frontend", {
+      focus: true,
+    });
+    expect(invoke).toHaveBeenNthCalledWith(5, "open_main_today");
+    expect(invoke).toHaveBeenNthCalledWith(6, "notepad_ready", { label: "notepad-1" });
+    expect(invoke).toHaveBeenNthCalledWith(7, "open_notepad_window", {
       noteId: null,
       bounds: null,
       intent: "todo",

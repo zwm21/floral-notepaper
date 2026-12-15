@@ -4,6 +4,7 @@ export interface AppRoute {
   view: AppView;
   noteId?: string;
   intent?: "note" | "todo";
+  focus?: boolean;
 }
 
 export function getInitialRoute(url: URL = new URL(window.location.href)): AppRoute {
@@ -18,7 +19,10 @@ export function routeFromSearch(search: string): AppRoute {
 
   if (view === "notepad") return noteId ? { view, noteId, intent } : { view, intent };
   if (view === "tile") return noteId ? { view, noteId } : { view };
-  if (view === "today-todo-tile") return { view };
+  if (view === "today-todo-tile") {
+    const focus = params.get("focus") !== "0" && params.get("silent") !== "1";
+    return focus ? { view } : { view, focus: false };
+  }
   return { view: "main" };
 }
 
@@ -30,8 +34,10 @@ export function buildTileUrl(noteId: string): string {
   return buildUrl("tile", noteId);
 }
 
-export function buildTodayTodoTileUrl(): string {
-  return buildUrl("today-todo-tile");
+export function buildTodayTodoTileUrl(focus = true): string {
+  const params = new URLSearchParams({ view: "today-todo-tile" });
+  if (!focus) params.set("focus", "0");
+  return `index.html?${params.toString()}`;
 }
 
 function buildUrl(view: AppView, noteId?: string, intent: "note" | "todo" = "note"): string {
