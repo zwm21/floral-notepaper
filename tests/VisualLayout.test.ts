@@ -32,4 +32,12 @@ describe("todo visual layout regressions", () => {
     expect(tileSurface).toContain("if (!readable)");
     expect(todayTodoTile).toContain("useTilePalette(tileColor, { readable: true })");
   });
+
+  test("renders temporary todos before daily todos in the today tile", () => {
+    const todayTodoTile = readSource("src/components/TodayTodoTile.tsx");
+
+    expect(todayTodoTile.indexOf('data-todo-list="temporary"')).toBeLessThan(
+      todayTodoTile.indexOf('data-todo-list="daily"'),
+    );
+  });
 });

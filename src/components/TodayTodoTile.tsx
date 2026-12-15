@@ -270,41 +270,6 @@ export function TodayTodoTile({ focusOnShow = true }: { focusOnShow?: boolean })
           className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-1 scrollbar-hidden"
           data-todo-scroll
         >
-          {dailyReorder.items.length ? (
-            <section>
-              <h2
-                className="mb-0.5 text-[9px] font-medium tracking-wide"
-                style={{ color: palette.titleColor }}
-              >
-                {t("todos.dailyTitle")}
-              </h2>
-              <div className="space-y-0.5" data-todo-list="daily">
-                {dailyReorder.items.map(({ item }) => (
-                  <TodoCheckRow
-                    key={item.todo.id}
-                    title={item.title}
-                    kind="daily"
-                    id={item.todo.id}
-                    date={date}
-                    checked={item.completed}
-                    missed={item.missed}
-                    compact
-                    fontSize={surfaceFontSize}
-                    disabled={busyId === item.todo.id}
-                    dragProps={dailyReorder.getDragProps(item.todo.id)}
-                    dropIndicator={dailyReorder.getDropIndicator(item.todo.id)}
-                    onToggle={() => {
-                      if (dailyReorder.shouldSuppressClick()) return;
-                      void run(item.todo.id, () =>
-                        setDailyTodoCompleted(item.todo.id, date, !item.completed),
-                      );
-                    }}
-                  />
-                ))}
-              </div>
-            </section>
-          ) : null}
-
           {temporaryReorder.items.length ? (
             <section>
               <h2
@@ -376,6 +341,41 @@ export function TodayTodoTile({ focusOnShow = true }: { focusOnShow?: boolean })
                           item.todo.id,
                           item.status === "completed" ? "pending" : "completed",
                         ),
+                      );
+                    }}
+                  />
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {dailyReorder.items.length ? (
+            <section>
+              <h2
+                className="mb-0.5 text-[9px] font-medium tracking-wide"
+                style={{ color: palette.titleColor }}
+              >
+                {t("todos.dailyTitle")}
+              </h2>
+              <div className="space-y-0.5" data-todo-list="daily">
+                {dailyReorder.items.map(({ item }) => (
+                  <TodoCheckRow
+                    key={item.todo.id}
+                    title={item.title}
+                    kind="daily"
+                    id={item.todo.id}
+                    date={date}
+                    checked={item.completed}
+                    missed={item.missed}
+                    compact
+                    fontSize={surfaceFontSize}
+                    disabled={busyId === item.todo.id}
+                    dragProps={dailyReorder.getDragProps(item.todo.id)}
+                    dropIndicator={dailyReorder.getDropIndicator(item.todo.id)}
+                    onToggle={() => {
+                      if (dailyReorder.shouldSuppressClick()) return;
+                      void run(item.todo.id, () =>
+                        setDailyTodoCompleted(item.todo.id, date, !item.completed),
                       );
                     }}
                   />
