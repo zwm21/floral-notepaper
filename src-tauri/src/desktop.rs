@@ -1359,6 +1359,26 @@ fn today_todo_tile_frontend_show_action(
     }
 }
 
+#[cfg(windows)]
+fn show_window_without_activation(window: &tauri::WebviewWindow) -> Result<(), AppError> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWNOACTIVATE};
+
+    let hwnd = window.hwnd()?;
+    if unsafe { ShowWindow(hwnd.0, SW_SHOWNOACTIVATE) } == 0 {
+        return Err(AppError {
+            code: "showWindow".into(),
+            message: "failed to show window without activation".into(),
+            details: Default::default(),
+        });
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+fn show_window_without_activation(window: &tauri::WebviewWindow) -> Result<(), AppError> {
+    window.show()
+}
+
 pub fn show_today_todo_tile_from_frontend(app: &AppHandle, focus: bool) -> Result<(), AppError> {
     let Some(runtime) = app.try_state::<RuntimeState>() else {
         return Ok(());
@@ -1380,9 +1400,11 @@ pub fn show_today_todo_tile_from_frontend(app: &AppHandle, focus: bool) -> Resul
     let Some(window) = app.get_webview_window(TODAY_TODO_TILE_LABEL) else {
         return Ok(());
     };
-    window.show()?;
     if focus {
+        window.show()?;
         window.set_focus()?;
+    } else {
+        show_window_without_activation(&window)?;
     }
     emit_today_todo_tile_state(app, true);
     Ok(())
@@ -2186,10 +2208,12 @@ fn open_or_focus_window(
         window.set_title(&opts.title)?;
         apply_window_bounds(&window, opts.bounds)?;
         window.set_shadow(opts.shadow)?;
-        window.unminimize()?;
-        window.show()?;
         if opts.focus_on_open {
+            window.unminimize()?;
+            window.show()?;
             window.set_focus()?;
+        } else {
+            show_window_without_activation(&window)?;
         }
         return Ok(label.to_string());
     }
