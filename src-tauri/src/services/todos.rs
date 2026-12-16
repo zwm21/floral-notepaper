@@ -126,7 +126,7 @@ impl TodoStore {
                     title: title.clone(),
                 }],
             };
-            file.daily.insert(0, todo.clone());
+            file.daily.push(todo.clone());
             Ok(todo)
         })
     }
@@ -480,6 +480,27 @@ mod tests {
 
     fn date(value: &str) -> NaiveDate {
         domain::parse_date_key(value).unwrap()
+    }
+
+    #[test]
+    fn create_daily_appends_to_the_end_of_the_existing_order() {
+        let (root, store) = test_store();
+        let today = date("2024-01-01");
+        store.create_daily("First".into(), today).unwrap();
+        store.create_daily("Second".into(), today).unwrap();
+        store.create_daily("Third".into(), today).unwrap();
+        drop(store);
+
+        let reloaded = TodoStore::new(root.clone()).get_day(today).unwrap();
+        assert_eq!(
+            reloaded
+                .daily
+                .iter()
+                .map(|item| item.title.as_str())
+                .collect::<Vec<_>>(),
+            vec!["First", "Second", "Third"]
+        );
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
