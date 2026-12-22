@@ -31,7 +31,7 @@ npm run tauri dev
 npm run build:portable
 ```
 
-Build output is written to `publish/floral-notepaper-<version>-x64-portable/` and contains only the unsigned `floral-notepaper.exe`. See [Windows x64 Portable Build and Manual Release](RELEASE_WORKFLOW.md) for the dynamic version rules.
+Build output is written to `publish/floral-notepaper-<version>-x64-portable/` and contains only the unsigned `floral-notepaper.exe`. See [Windows x64 Portable Build and Automatic Release](RELEASE_WORKFLOW.md) for the dynamic version rules.
 
 ## Branch & Commit Conventions
 
@@ -104,7 +104,7 @@ PR titles should also follow English Conventional Commits, for example `feat: ad
 
 ## Release Process (Maintainers)
 
-See [Windows x64 Portable Build and Manual Release](RELEASE_WORKFLOW.md) for dynamic versioning, PE verification, and manual GitHub Release uploads of unsigned Windows x64 Portable EXEs.
+See [Windows x64 Portable Build and Automatic Release](RELEASE_WORKFLOW.md) for dynamic versioning, PE verification, and the GitHub Actions workflow that builds a `.7z` portable package and publishes a Release after every push to `main`.
 
 ## Feedback
 

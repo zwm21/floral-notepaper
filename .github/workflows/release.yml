@@ -1,0 +1,227 @@
+name: Build and release
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Windows x64 portable
+    runs-on: windows-2022
+    timeout-minutes: 45
+    outputs:
+      dynamic_version: ${{ steps.package.outputs.dynamic_version }}
+      windows_version: ${{ steps.package.outputs.windows_version }}
+      archive_name: ${{ steps.package.outputs.archive_name }}
+      stage: ${{ steps.package.outputs.stage }}
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install Rust components
+        run: rustup component add rustfmt clippy
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Check version consistency
+        shell: pwsh
+        run: |
+          $package = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tauri = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $cargoMatch = [regex]::Match(
+            (Get-Content src-tauri/Cargo.toml -Raw),
+            '(?m)^version\s*=\s*"([^"]+)"'
+          )
+          if (-not $cargoMatch.Success) {
+            throw "Could not read package version from src-tauri/Cargo.toml."
+          }
+          $cargo = $cargoMatch.Groups[1].Value
+          if ($package -ne $tauri -or $package -ne $cargo) {
+            throw "Version mismatch: package.json=$package, tauri.conf.json=$tauri, Cargo.toml=$cargo. Run npm run version:sync -- <version>."
+          }
+          Write-Host "Versions match: $package"
+
+      - name: Run tests and static checks
+        shell: bash
+        run: |
+          npm test
+          npm run lint
+          npm run fmt -- --check
+          cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+          cargo test --manifest-path src-tauri/Cargo.toml --all-targets
+          cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Build portable executable
+        run: npm run build:portable
+
+      - name: Package .7z release asset
+        id: package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $directories = @(Get-ChildItem publish -Directory | Where-Object {
+            $_.Name -match '^floral-notepaper-(\d+\.\d+\.\d+\.\d+)-x64-portable$'
+          })
+          if ($directories.Count -ne 1) {
+            throw "Expected exactly one clean portable build directory, found $($directories.Count)."
+          }
+
+          $match = [regex]::Match(
+            $directories[0].Name,
+            '^floral-notepaper-(\d+\.\d+\.\d+)\.(\d+)-x64-portable$'
+          )
+          if (-not $match.Success) {
+            throw "Could not parse portable version from $($directories[0].Name)."
+          }
+          $baseVersion = $match.Groups[1].Value
+          $buildNumber = $match.Groups[2].Value
+          $dynamicVersion = "$baseVersion+$buildNumber"
+          $windowsVersion = "$baseVersion.$buildNumber"
+          $executable = Join-Path $directories[0].FullName "floral-notepaper.exe"
+          if (-not (Test-Path $executable)) {
+            throw "Portable executable not found: $executable"
+          }
+
+          & ./scripts/assert-pe-version.ps1 -Path $executable -Version $dynamicVersion
+
+          $sevenZip = $null
+          foreach ($candidate in @(
+            "C:\Program Files\7-Zip\7z.exe",
+            "C:\Program Files (x86)\7-Zip\7z.exe"
+          )) {
+            if (Test-Path $candidate) {
+              $sevenZip = $candidate
+              break
+            }
+          }
+          if (-not $sevenZip) {
+            $command = Get-Command 7z -ErrorAction SilentlyContinue
+            if ($command) {
+              $sevenZip = $command.Source
+            }
+          }
+          if (-not $sevenZip) {
+            & choco install 7zip -y --no-progress
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to install 7-Zip with Chocolatey: $LASTEXITCODE"
+            }
+            $sevenZip = "C:\Program Files\7-Zip\7z.exe"
+          }
+          if (-not $sevenZip -or -not (Test-Path $sevenZip)) {
+            throw "7-Zip was not found on the runner."
+          }
+
+          $archiveName = "floral-notepaper-$windowsVersion-x64-portable.7z"
+          $archivePath = Join-Path (Resolve-Path publish).Path $archiveName
+          if (Test-Path $archivePath) {
+            Remove-Item $archivePath -Force
+          }
+          Push-Location publish
+          try {
+            & $sevenZip a -t7z -mx=5 -mmt=on $archivePath $directories[0].Name
+            if ($LASTEXITCODE -ne 0) {
+              throw "7-Zip failed with exit code $LASTEXITCODE."
+            }
+          }
+          finally {
+            Pop-Location
+          }
+          if (-not (Test-Path $archivePath)) {
+            throw "7-Zip archive was not created: $archivePath"
+          }
+
+          $stage = Join-Path $env:RUNNER_TEMP "release"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          $stagedArchive = Join-Path $stage $archiveName
+          Copy-Item $archivePath $stagedArchive
+          $hash = (Get-FileHash $stagedArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path (Join-Path $stage "$archiveName.sha256") `
+            -Value "$hash  $archiveName" `
+            -Encoding ascii
+
+          "dynamic_version=$dynamicVersion" >> $env:GITHUB_OUTPUT
+          "windows_version=$windowsVersion" >> $env:GITHUB_OUTPUT
+          "archive_name=$archiveName" >> $env:GITHUB_OUTPUT
+          "stage=$stage" >> $env:GITHUB_OUTPUT
+          Write-Host "Release asset: $stagedArchive"
+          Write-Host "Dynamic version: $dynamicVersion"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: floral-notepaper-${{ steps.package.outputs.windows_version }}-x64-portable
+          path: ${{ steps.package.outputs.stage }}/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: floral-notepaper-${{ needs.build.outputs.windows_version }}-x64-portable
+          path: release
+
+      - name: Verify and publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: v${{ needs.build.outputs.dynamic_version }}
+          RELEASE_TITLE: 花笺 ${{ needs.build.outputs.dynamic_version }}
+          RELEASE_TARGET: ${{ github.sha }}
+          ARCHIVE_NAME: ${{ needs.build.outputs.archive_name }}
+        run: |
+          set -euo pipefail
+          archive="release/$ARCHIVE_NAME"
+          checksum="release/$ARCHIVE_NAME.sha256"
+          test -s "$archive"
+          test -s "$checksum"
+          (
+            cd release
+            sha256sum -c "$ARCHIVE_NAME.sha256"
+          )
+
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$archive" "$checksum" --clobber --repo "$GH_REPO"
+            gh release edit "$RELEASE_TAG" --repo "$GH_REPO" --title "$RELEASE_TITLE" --draft=false
+          else
+            gh release create "$RELEASE_TAG" "$archive" "$checksum" \
+              --repo "$GH_REPO" \
+              --target "$RELEASE_TARGET" \
+              --title "$RELEASE_TITLE" \
+              --generate-notes
+          fi

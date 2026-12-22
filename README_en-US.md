@@ -95,7 +95,7 @@ npm install
 npm run build:portable
 ```
 
-Build output is written to `publish/floral-notepaper-<version>-x64-portable/` and contains only the unsigned `floral-notepaper.exe` with a Git-derived dynamic version. See [Windows x64 Portable Build and Manual Release](Docs/RELEASE_WORKFLOW.md) for the version rules.
+Build output is written to `publish/floral-notepaper-<version>-x64-portable/` and contains only the unsigned `floral-notepaper.exe` with a Git-derived dynamic version. See [Windows x64 Portable Build and Automatic Release](Docs/RELEASE_WORKFLOW.md) for the version rules.
 
 ## Star History
 

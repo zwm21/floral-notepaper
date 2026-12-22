@@ -31,7 +31,7 @@ npm run tauri dev
 npm run build:portable
 ```
 
-构建产物位于 `publish/floral-notepaper-<版本>-x64-portable/`，目录内只有未签名的 `floral-notepaper.exe`。动态版本规则见 [Windows x64 Portable 构建与手动发布](Docs/RELEASE_WORKFLOW.md)。
+构建产物位于 `publish/floral-notepaper-<版本>-x64-portable/`，目录内只有未签名的 `floral-notepaper.exe`。动态版本规则见 [Windows x64 Portable 构建与自动发布](Docs/RELEASE_WORKFLOW.md)。
 
 ## 分支与提交规范
 
@@ -104,7 +104,7 @@ PR 标题同样遵循英文 Conventional Commits 格式，例如 `feat: add note
 
 ## 发布流程（维护者）
 
-Windows x64 未签名 Portable EXE 的动态版本、PE 校验和手动 GitHub Release 发布，请参考 [Windows x64 Portable 构建与手动发布](Docs/RELEASE_WORKFLOW.md)。
+Windows x64 未签名 Portable EXE 的动态版本、PE 校验和 GitHub Actions 自动发布，请参考 [Windows x64 Portable 构建与自动发布](Docs/RELEASE_WORKFLOW.md)。push 到 `main` 后会自动构建 `.7z` 便携包并发布 Release。
 
 ## 问题反馈
 

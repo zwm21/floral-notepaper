@@ -95,7 +95,7 @@ npm install
 npm run build:portable
 ```
 
-构建产物位于 `publish/floral-notepaper-<版本>-x64-portable/`，目录内只有未签名的 `floral-notepaper.exe`，并带有 Git 派生的动态版本。版本规则见 [Windows x64 Portable 构建与手动发布](Docs/RELEASE_WORKFLOW.md)。
+构建产物位于 `publish/floral-notepaper-<版本>-x64-portable/`，目录内只有未签名的 `floral-notepaper.exe`，并带有 Git 派生的动态版本。版本规则见 [Windows x64 Portable 构建与自动发布](Docs/RELEASE_WORKFLOW.md)。
 
 ## Star History
 
