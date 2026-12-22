@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
-import { AboutPanel } from "./AboutPanel";
+import { AboutPanel, formatDisplayVersion } from "./AboutPanel";
 
 vi.mock("@tauri-apps/api/app", () => ({
   getVersion: vi.fn(() => Promise.resolve("1.0.4")),
@@ -21,6 +21,11 @@ vi.mock("../generated/contributors.json", () => ({
 }));
 
 describe("AboutPanel", () => {
+  test("formats Tauri build metadata as a dotted display version", () => {
+    expect(formatDisplayVersion("1.2.0+29")).toBe("1.2.0.29");
+    expect(formatDisplayVersion("1.2.0.29")).toBe("1.2.0.29");
+  });
+
   test("renders app identity and manual update section", () => {
     const markup = renderToStaticMarkup(<AboutPanel onClose={vi.fn()} />);
 

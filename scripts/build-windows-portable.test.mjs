@@ -20,8 +20,9 @@ describe("Windows portable dynamic version", () => {
     });
 
     expect(info.buildNumber).toBe(6);
-    expect(info.dynamicVersion).toBe("1.2.0+6");
+    expect(info.dynamicVersion).toBe("1.2.0.6");
     expect(info.windowsVersion).toBe("1.2.0.6");
+    expect(info.semverVersion).toBe("1.2.0+6");
     expect(info.artifactStem).toBe("floral-notepaper-1.2.0.6-x64-portable");
     expect(info.executableName).toBe("floral-notepaper.exe");
     expect(info.totalCommitCount).toBe(387);
@@ -38,8 +39,9 @@ describe("Windows portable dynamic version", () => {
     });
 
     expect(info.buildNumber).toBe(6);
-    expect(info.dynamicVersion).toBe("1.2.0+6");
+    expect(info.dynamicVersion).toBe("1.2.0.6");
     expect(info.windowsVersion).toBe("1.2.0.6");
+    expect(info.semverVersion).toBe("1.2.0+6");
     expect(info.artifactStem).toBe("floral-notepaper-1.2.0.6-x64-portable-ddeadbeef");
     expect(info.dirtyHash).toBe("deadbeef");
   });
@@ -51,8 +53,9 @@ describe("Windows portable dynamic version", () => {
       dirty: false,
     });
 
-    expect(info.dynamicVersion).toBe("1.2.0+4");
+    expect(info.dynamicVersion).toBe("1.2.0.4");
     expect(info.windowsVersion).toBe("1.2.0.4");
+    expect(info.semverVersion).toBe("1.2.0+4");
     expect(info.artifactStem).toBe("floral-notepaper-1.2.0.4-x64-portable");
   });
 

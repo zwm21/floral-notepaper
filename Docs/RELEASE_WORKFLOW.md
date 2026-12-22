@@ -12,7 +12,7 @@
 | PR 到 `main`                  | 运行完整检查、构建 portable 并上传 workflow artifact，不创建 Release |
 | 在 `main` 上手动运行 workflow | 与 push 到 `main` 相同，用于补发或重跑                               |
 
-每次发布使用动态版本生成唯一 tag，例如 `v1.2.0+28`。Release 标题为 `花笺 <dynamicVersion>`，说明由 GitHub 根据提交历史自动生成。
+每次发布使用动态版本生成唯一 tag，例如 `v1.2.0.28`。Release 标题为 `花笺 <dynamicVersion>`，说明由 GitHub 根据提交历史自动生成。
 
 ## 2. 同步基础版本
 
@@ -40,18 +40,20 @@ npm run version:sync -- 1.2.3
 | ---------------- | ----------------------------------------------------------------------- |
 | `baseVersion`    | `package.json` 中的稳定 `MAJOR.MINOR.PATCH`                             |
 | `buildNumber`    | 上次 `package.json` 版本变更提交到 HEAD 的提交数，范围为 `0` 到 `65535` |
-| `dynamicVersion` | `baseVersion + buildNumber`，不补零                                     |
-| `windowsVersion` | `baseVersion.buildNumber`，用于 Windows PE 数值版本                     |
+| `dynamicVersion` | `baseVersion.buildNumber`，不补零，用于 CLI、关于页面和 Release tag     |
+| `windowsVersion` | `baseVersion.buildNumber`，用于 Windows PE 数值版本和产物命名           |
 | 发布目录         | `floral-notepaper-<baseVersion>.<buildNumber>-x64-portable[-d<hash>]`   |
 | Release tag      | `v<dynamicVersion>`                                                     |
+
+Tauri 配置内部仍需合法 semver，因此构建脚本会单独生成 `baseVersion+buildNumber` 供构建使用；随后将 EXE 版本资源改写为点号。CLI、关于页面、产物命名和 Release tag 均使用点号版本。
 
 示例：
 
 - 基础版本：`1.2.0`
 - 构建序号：`28`
-- 动态版本：`1.2.0+28`
+- 动态版本：`1.2.0.28`
 - PE 数值版本：`1.2.0.28`
-- Release tag：`v1.2.0+28`
+- Release tag：`v1.2.0.28`
 - 发布目录：`publish/floral-notepaper-1.2.0.28-x64-portable/`
 
 构建需要完整 Git 历史，因此 workflow 使用 `fetch-depth: 0`。
@@ -64,8 +66,8 @@ npm run version:sync -- 1.2.3
 2. 校验 `package.json`、`tauri.conf.json` 与 `Cargo.toml` 版本一致。
 3. 运行前端测试、lint、格式检查。
 4. 运行 Rust fmt、全量测试和 Clippy 零警告检查。
-5. 执行 `npm run build:portable`，生成未签名的 Windows x64 Portable EXE。
-6. 使用 `scripts/assert-pe-version.ps1` 校验 EXE 的 `FileVersion` 与 `ProductVersion`。
+5. 执行 `npm run build:portable`，生成未签名的 Windows x64 Portable EXE，并通过 `scripts/set-dotted-exe-version.ps1` 将 PE `FileVersion` / `ProductVersion` 改写为点号版本。
+6. 使用 `scripts/assert-pe-version.ps1` 严格校验 EXE 的 `FileVersion` 与 `ProductVersion`。
 7. 使用 Windows runner 自带的 7-Zip 打包 `.7z`，并生成 SHA256 校验文件。
 
 Release 只接受干净 HEAD。dirty 构建仍可用于本地调试，其目录名会追加 `-d<hash>`，但不会进入自动发布流程。

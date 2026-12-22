@@ -133,16 +133,18 @@ export function computeBuildInfo({
     throw new Error(`Dynamic Windows build number exceeds 65535: ${buildNumber}`);
   }
 
-  const dynamicVersion = `${baseVersion}+${buildNumber}`;
-  const windowsVersion = `${baseVersion}.${buildNumber}`;
+  const dynamicVersion = `${baseVersion}.${buildNumber}`;
+  const windowsVersion = dynamicVersion;
+  const semverVersion = `${baseVersion}+${buildNumber}`;
   const artifactStem =
-    `floral-notepaper-${baseVersion}.${buildNumber}-x64-portable` + (dirty ? `-d${dirtyHash}` : "");
+    `floral-notepaper-${windowsVersion}-x64-portable` + (dirty ? `-d${dirtyHash}` : "");
 
   return {
     schemaVersion: 1,
     baseVersion,
     dynamicVersion,
     windowsVersion,
+    semverVersion,
     buildNumber,
     totalCommitCount,
     versionBaseCommit,
@@ -220,7 +222,7 @@ function main() {
   const configDirectory = path.join(repoRoot, "src-tauri", "gen");
   fs.mkdirSync(configDirectory, { recursive: true });
   const configPath = path.join(configDirectory, "portable-build-config.json");
-  const configOverlay = JSON.stringify({ version: buildInfo.dynamicVersion });
+  const configOverlay = JSON.stringify({ version: buildInfo.semverVersion });
   fs.writeFileSync(configPath, `${configOverlay}\n`);
 
   console.log(
@@ -281,6 +283,34 @@ function main() {
   );
   if (!fs.existsSync(binaryPath)) {
     throw new Error(`Built executable was not found: ${binaryPath}`);
+  }
+
+  const versionScript = path.join(repoRoot, "scripts", "set-dotted-exe-version.ps1");
+  let versionResult;
+  for (const shell of ["pwsh", "powershell.exe"]) {
+    versionResult = spawnSync(
+      shell,
+      [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        versionScript,
+        "-Path",
+        binaryPath,
+        "-Version",
+        buildInfo.dynamicVersion,
+      ],
+      { stdio: "inherit" },
+    );
+    if (!versionResult.error) break;
+  }
+  if (!versionResult || versionResult.error || versionResult.status !== 0) {
+    throw new Error(
+      `Failed to rewrite executable version to ${buildInfo.dynamicVersion}: ${
+        versionResult?.error?.message ?? `exit code ${versionResult?.status}`
+      }`,
+    );
   }
 
   const packageDir = path.join(outputRoot, buildInfo.artifactStem);

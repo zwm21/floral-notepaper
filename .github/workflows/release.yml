@@ -101,7 +101,7 @@ jobs:
           }
           $baseVersion = $match.Groups[1].Value
           $buildNumber = $match.Groups[2].Value
-          $dynamicVersion = "$baseVersion+$buildNumber"
+          $dynamicVersion = "$baseVersion.$buildNumber"
           $windowsVersion = "$baseVersion.$buildNumber"
           $executable = Join-Path $directories[0].FullName "floral-notepaper.exe"
           if (-not (Test-Path $executable)) {

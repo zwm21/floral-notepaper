@@ -17,12 +17,16 @@ interface AboutPanelProps {
   onClose: () => void;
 }
 
+export function formatDisplayVersion(version: string): string {
+  return version.replace("+", ".");
+}
+
 export function AboutPanel({ onClose }: AboutPanelProps) {
   const { t, i18n } = useTranslation();
   const [version, setVersion] = useState("");
 
   useEffect(() => {
-    getVersion().then(setVersion);
+    getVersion().then((value) => setVersion(formatDisplayVersion(value)));
   }, []);
 
   const tipSegments = useMemo(() => {
