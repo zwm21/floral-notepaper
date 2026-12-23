@@ -11,7 +11,7 @@ Thank you for your interest in Floral Notepaper! This guide will help you get st
 - **Windows** — Windows 10/11 on x64
 - **MSVC** — Visual Studio 2022 Build Tools with the "Desktop development with C++" workload (includes MSVC and the Windows SDK)
 - **WebView2** — [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (Evergreen Runtime)
-- **Node** — [Node.js](https://nodejs.org/) 20.19+ or 22.12+, with npm
+- **Node** — [Node.js](https://nodejs.org/) 22.12+ (22.x) or 24+, with npm
 - **Rust** — [Rust](https://www.rust-lang.org/tools/install) stable toolchain (Windows MSVC target)
 
 ### Clone & Launch

@@ -11,7 +11,7 @@
 - **Windows** — Windows 10/11，x64
 - **MSVC** — Visual Studio 2022 Build Tools，安装“Desktop development with C++”工作负载（包含 MSVC 和 Windows SDK）
 - **WebView2** — [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)（Evergreen Runtime）
-- **Node** — [Node.js](https://nodejs.org/) 20.19+ 或 22.12+，随附 npm
+- **Node** — [Node.js](https://nodejs.org/) 22.12+（22.x）或 24+，随附 npm
 - **Rust** — [Rust](https://www.rust-lang.org/tools/install) 稳定版工具链（Windows MSVC target）
 
 ### 克隆与启动
