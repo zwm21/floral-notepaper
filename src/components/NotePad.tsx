@@ -6,6 +6,7 @@ import { createNote, getErrorMessage, getNote, listNotes, updateNote } from "../
 import { useImagePaste } from "../features/images/useImagePaste";
 import { useImageBaseDir } from "../features/images/useImageBaseDir";
 import { showToast } from "./Toast";
+import { EditorTextarea } from "./EditorTextarea";
 import type { Note, NoteMetadata } from "../features/notes/types";
 import { countNoteChars, metadataFromNote } from "../features/notes/noteUtils";
 import { listen } from "@tauri-apps/api/event";
@@ -855,7 +856,7 @@ export function NotePad({
                   style={{ fontSize: `${surfaceFontSize}px` }}
                 />
 
-                <textarea
+                <EditorTextarea
                   ref={contentRef}
                   data-tab-indent="true"
                   value={content}
